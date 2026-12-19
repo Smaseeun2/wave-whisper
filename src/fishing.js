@@ -157,7 +157,7 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
   const nearBucket = () => Math.hypot(player.pos.x - BUCKET.x, player.pos.z - BUCKET.z) < 2.6;
   const api = {
     get active() { return S.st !== 'off'; },
-    get state() { return S.st; },
+    get state() { return S.st; }, get reel() { return R; }, forceGrade: null, setHold: (v) => { R.hold = v; },
     get fishInfo() { return S.fish ? { g: S.fish.g, name: S.fish.name } : null; },
     get holding() { return !!S.fish; },
     get carryPose() { return S.st !== 'off' || !!S.fish; },
@@ -208,7 +208,7 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
     if (!on) icon.visible = false; ui.hidden = !on; holdBtn.hidden = !on; document.body.classList.toggle('fishing', on); }
   function hook() {
     if (S.st !== 'bite') return;
-    R.k = rollGrade(); R.bar = BAR[R.k] / 2; R.v = 0; R.fish = 0.08; R.ft = 0.1; R.fw = 0.6; R.prog = 0.4; R.hold = false;   // 바와 물고기 모두 아래에서 시작
+    R.k = api.forceGrade ?? rollGrade(); R.bar = BAR[R.k] / 2; R.v = 0; R.fish = 0.08; R.ft = 0.1; R.fw = 0.6; R.prog = 0.4; R.hold = false;   // 바와 물고기 모두 아래에서 시작
     S.st = 'reel'; avatar.root.add(icon); icon.visible = true; iconT = 0; sound.hook?.();
     uFish.style.color = '#' + new THREE.Color(GRADES[R.k].color).getHexString();
     uZone.style.height = (BAR[R.k] * 100) + '%';

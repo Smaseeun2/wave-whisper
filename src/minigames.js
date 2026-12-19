@@ -117,6 +117,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
     const isBest = old === undefined || (higherBetter ? value > old : value < old);
     if (isBest) { best[key] = value; saveBest(); }
     cur.phase = 'result'; cur.timer = 3.0; hideMeter();
+    el.box.classList.add('top');   // 결과 창은 화면 위쪽에
     el.title.textContent = cur.name + ' 결과'; el.sub.textContent = text + (isBest ? '  🎉 최고 기록!' : '');
     el.hint.textContent = '';
     if (isBest) { fx.confetti(new THREE.Vector3(player.pos.x, 1.6, player.pos.z), 50); sound.cheer(0.7); } else sound.ding();
