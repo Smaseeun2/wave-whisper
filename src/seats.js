@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { heightAt } from './terrain.js';
 import { sign } from './world.js';
 
-export const SWING = { x: -72, z: 24 };
+export const SWING = { x: -53, z: 9 };
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, ...o });
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
