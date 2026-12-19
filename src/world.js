@@ -977,20 +977,22 @@ export function buildWorld(scene, fx) {
     const BZ = Z0 + 2.0, BY = deckY;
     // 2×2 좌석: 벤치 두 줄(뒤줄·앞줄), 한 줄에 두 명
     const ROW_Z = [BZ - 0.5, BZ + 0.5];
-    for (const rz of ROW_Z) {
+    ROW_Z.forEach((rz, row) => {
+      const lift = row === 0 ? 0.32 : 0;   // 뒷줄은 계단처럼 높아서 얼굴이 다 보여요
       const bench = new THREE.Group();
       bench.add(box(2.2, 0.08, 0.5, white, 0, 0.41, 0));
       bench.add(box(2.15, 0.05, 0.36, whiteSoft, 0, 0.34, 0));
       for (const bx of [-0.97, 0.97]) { bench.add(box(0.1, 0.4, 0.44, white, bx, 0.2, 0)); bench.add(box(0.14, 0.06, 0.56, white, bx, 0.47, 0)); }
-      bench.position.set(X0, BY, rz);
+      bench.position.set(X0, BY + lift, rz);
       g.add(bench);
+      if (lift) { g.add(box(2.2, lift, 0.5, whiteSoft, X0, BY + lift / 2, rz)); }
       boxes.push({ minx: X0 - 1.2, maxx: X0 + 1.2, minz: rz - 0.3, maxz: rz + 0.3 });
-    }
+    });
     boxes.push({ minx: X0 - 0.8, maxx: X0 + 0.8, minz: Z0 - 0.4, maxz: Z0 + 0.4 });
     // 앉는 자리 세 곳 (루트 좌표)
     const seatTop = BY + 0.45;
     const seats = [];
-    ROW_Z.forEach((rz, row) => [-0.55, 0.55].forEach((dx) => seats.push({ kind: 'bench', row, col: dx, x: X0 + dx, tx: X0 + dx, z: rz + 0.02, y: seatTop - 0.1, npc: null })));
+    ROW_Z.forEach((rz, row) => [-0.55, 0.55].forEach((dx) => seats.push({ kind: 'bench', row, col: dx, x: X0 + dx, tx: X0 + dx, z: rz + 0.02, y: seatTop - 0.1 + (row === 0 ? 0.32 : 0), npc: null })));
     // 한 줄에 한두 명이면 가운데로 모여 앉아요
     const arrange = (dt) => {
       for (let row = 0; row < 2; row++) {

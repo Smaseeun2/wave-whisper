@@ -400,7 +400,7 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 49);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     nameSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-    nameSprite.scale.set(1.5, 0.28, 1); nameSprite.position.set(0, 0.8, 0); nameSprite.renderOrder = 5;
+    nameSprite.scale.set(1.5, 0.28, 1); nameSprite.position.set(0, 0.6, 0); nameSprite.renderOrder = 5;
     head.add(nameSprite);
   }
   // 해수욕장 필수 아이템 (대여소에서 5분)

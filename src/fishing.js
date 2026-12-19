@@ -194,11 +194,20 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); el.setPointerCapture?.(e.pointerId); setHold(true); });
     for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => setHold(false));
   }
-  function showReel(on) { ui.hidden = !on; holdBtn.hidden = !on; document.body.classList.toggle('fishing', on); }
+  // 낚아챈 순간 수달 옆에 물고기 아이콘이 톡 튀어나와요
+  const icon = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    g.fillStyle = 'rgba(255,255,255,0.95)'; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.lineWidth = 6; g.strokeStyle = '#2c7fb8'; g.stroke();
+    g.font = '70px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('\u{1F41F}', 64, 70);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false })); sp.scale.setScalar(0.7); sp.renderOrder = 9; sp.visible = false; return sp;
+  })();
+  let iconT = 0;
+  function showReel(on) {
+    if (!on) icon.visible = false; ui.hidden = !on; holdBtn.hidden = !on; document.body.classList.toggle('fishing', on); }
   function hook() {
     if (S.st !== 'bite') return;
     R.k = rollGrade(); R.bar = 0.3; R.v = 0; R.fish = 0.5; R.ft = 0.5; R.fw = 0; R.prog = 0.3; R.hold = false;
-    S.st = 'reel';
+    S.st = 'reel'; avatar.root.add(icon); icon.visible = true; iconT = 0; sound.hook?.();
     uFish.style.color = '#' + new THREE.Color(GRADES[R.k].color).getHexString();
     uZone.style.height = (BAR[R.k] * 100) + '%';
     showReel(true);
@@ -273,7 +282,7 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
     if (!onDeck() || player.swimming || player.tripT >= 0 || player.escort) { stopFishing(true); return; }
     player.yaw = Math.PI;
     if (S.st === 'wait') { S.wait -= dt; if (S.wait <= 0) { S.st = 'bite'; S.bite = 1.5; sound.splash?.(0.5); fx.splash(bobber.position, 6, 0.6); } }
-    else if (S.st === 'reel') reelStep(dt, time);
+    else if (S.st === 'reel') { reelStep(dt, time); iconT += dt; const pop = Math.min(1, iconT * 5); icon.position.set(0.75, 1.25 + Math.sin(time * 6) * 0.05, 0.2); icon.scale.setScalar(0.7 * (pop < 1 ? 1 + (1 - pop) * 0.8 : 1)); }
     else if (S.st === 'bite') { S.bite -= dt; if (S.bite <= 0) { S.st = 'wait'; S.wait = rnd(3, 6); toast('놓쳤어요', 1400); } }
     const dip = S.st === 'bite' || S.st === 'reel' ? -0.08 + Math.sin(time * 30) * 0.03 : Math.sin(time * 2) * 0.015;
     bobber.position.set(player.pos.x, 0.03 + dip, player.pos.z - 4.2);
