@@ -1,5 +1,6 @@
 // 멀티플레이: 서버(WebSocket)와 위치를 주고받고, 다른 접속자를 수달로 보여줘요.
 // 서버에 연결이 안 되면(로컬 정적 서버 등) 조용히 혼자 노는 모드로 동작해요.
+import { makeShell } from './shell.js';
 import * as THREE from 'three';
 import { heightAt } from './terrain.js';
 import { createAnimal, view } from './animal.js';
@@ -193,14 +194,13 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
   // 조개를 돌로 깨 먹는 모습 (다른 접속자 화면)
   function shellProps(r, on, time) {
     if (on && !r.shellP) {
-      const sh = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf7dfe4, roughness: 0.5 }));
-      sh.scale.set(1.3, 1, 1); sh.position.set(0, 0.5, 0.02);
+      const sh = makeShell(); sh.position.set(0, 0.42, 0.47); sh.rotation.x = 1.5;
       const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.1, 0), new THREE.MeshStandardMaterial({ color: 0x8a8d94, roughness: 0.9 }));
-      r.a.root.add(sh, st); r.shellP = { sh, st };
+      r.a.rig.add(sh, st); r.shellP = { sh, st };
     }
     if (r.shellP) {
       r.shellP.sh.visible = r.shellP.st.visible = on;
-      if (on) r.shellP.st.position.set(0.06, 0.66 + Math.pow(Math.sin(((time * 2.6) % 1) * Math.PI), 1.2) * 0.2, 0.02);
+      if (on) r.shellP.st.position.set(0.0, 0.42, 0.65 + Math.pow(Math.sin(((time * 2.6) % 1) * Math.PI), 1.2) * 0.2);
     }
   }
   const send = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };

@@ -1,4 +1,5 @@
 // 해수욕장의 소품들: 코트, 대여소, 모닥불, 발사대, 부표, 야자수, 가로등, 갈매기, 게, 비치볼, 비치체어/타올
+import { makeShell } from './shell.js';
 import * as THREE from 'three';
 import { heightAt, SWIM_FREE, SWIM_TUBE } from './terrain.js';
 import { SHAPES, genPoints, iconCanvas } from './shapes.js';
@@ -814,23 +815,6 @@ export function buildWorld(scene, fx) {
     })();
     const mat = new THREE.MeshStandardMaterial({ map: shellTex, roughness: 0.5 });
     const inner = new THREE.MeshStandardMaterial({ color: 0xffeef2, roughness: 0.3 });
-    const makeShell = () => {
-      const g = new THREE.Group();
-      const half = () => {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat);
-        m.scale.set(1.05, 0.55, 0.92);
-        return m;
-      };
-      const bottom = half(); bottom.material = inner; bottom.rotation.x = 0;
-      const lid = new THREE.Group(); const lm = half(); lm.position.z = 0.2; lid.add(lm); lid.position.z = -0.2;   // 경첩은 뒤쪽
-      const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15, emissive: 0x666666 }));
-      pearl.position.set(0, 0.04, 0.0); pearl.visible = false;
-      const slip = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.07), new THREE.MeshBasicMaterial({ color: 0xfff6d6, side: THREE.DoubleSide }));
-      slip.rotation.x = -Math.PI / 2; slip.position.set(0, 0.1, 0.02); slip.visible = false;
-      g.add(bottom, lid, pearl, slip);
-      g.userData = { lid, pearl, slip, open: 0, opened: false };
-      return g;
-    };
     for (let i = 0; i < 10; i++) {
       let x = 0, z = 0;
       for (let k = 0; k < 40; k++) {

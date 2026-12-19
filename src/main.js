@@ -797,9 +797,9 @@ async function main() {
   function openShell(s) {
     s.gone = true; s.mesh.visible = false;
     player.rest = null; player.emote = null; keys.clear(); stick.x = stick.y = 0;
-    const held = s.mesh.clone(true); held.visible = true; held.scale.setScalar(0.9); held.position.set(0, 0.5, SH_Z); held.scale.setScalar(1.0); held.rotation.set(0, 0, 0);
+    const held = s.mesh.clone(true); held.visible = true; held.scale.setScalar(0.9); held.position.set(0, 0.42, 0.47); held.scale.setScalar(1.0); held.rotation.set(1.5, 0, 0);   // 누운 몸(rig)에 붙여서 배 위에 평평하게
     const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.1, 0), new THREE.MeshStandardMaterial({ color: 0x8a8d94, roughness: 0.9 }));
-    avatar.root.add(held, stone);
+    avatar.rig.add(held, stone);
     player.shellAct = { t: 0, n: 0, held, stone, cracked: false };
     sound.pickup?.();
   }
@@ -812,11 +812,11 @@ async function main() {
     player.vel.set(0, 0, 0);
     const ph = a.t * 2.6, hitNow = Math.floor(ph);
     const k = ph % 1;   // 돌을 들어 올렸다가 내려찍기
-    a.stone.position.set(0.06, 0.66 + (a.cracked ? 0.12 : Math.pow(Math.sin(Math.min(1, k) * Math.PI), 1.2) * 0.2), SH_Z);
-    if (!a.cracked && hitNow > a.n && a.n < 5) { a.n++; sound.hit?.(0.45); a.held.scale.setScalar(1.0 + (a.n % 2) * 0.06); fx.sparkle(avatar.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)), new THREE.Color(0xffffff), 2); }
-    if (!a.cracked && a.n >= 5) { a.cracked = true; sound.shell?.(); fx.sparkle(avatar.root.position.clone().add(new THREE.Vector3(0, 0.7, 0)), new THREE.Color(0xfff2b0), 14); a.held.scale.set(1.1, 0.7, 1.1); }
+    a.stone.position.set(0.0, 0.42, 0.65 + (a.cracked ? 0.12 : Math.pow(Math.sin(Math.min(1, k) * Math.PI), 1.2) * 0.2));
+    if (!a.cracked && hitNow > a.n && a.n < 5) { a.n++; sound.hit?.(0.45); a.held.position.z = 0.47 - 0.012 * (a.n % 2); fx.sparkle(avatar.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)), new THREE.Color(0xffffff), 2); }
+    if (!a.cracked && a.n >= 5) { a.cracked = true; sound.shell?.(); fx.sparkle(avatar.root.position.clone().add(new THREE.Vector3(0, 0.7, 0)), new THREE.Color(0xfff2b0), 14); a.held.children[1].rotation.x = -0.9; a.held.children[2].visible = Math.random() < 0.12; }
     if (a.t > 3.6) {
-      avatar.root.remove(a.held, a.stone); player.shellAct = null;
+      avatar.rig.remove(a.held, a.stone); player.shellAct = null;
       if (Math.random() < 0.12) { sayOtter('어? 진주가 나왔어요!'); fx.confetti(new THREE.Vector3(player.pos.x, 1.6, player.pos.z), 24); sound.cheer?.(0.4); }
       else sayOtter(pick(['냠냠! 조개가 쫄깃해요', '냠냠! 바다 맛이 나요', '냠냠! 오늘의 간식 성공']));
     }
