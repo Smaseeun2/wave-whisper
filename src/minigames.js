@@ -436,7 +436,17 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         else if (loot.kind === 'bad') { sound.fail?.(); vib([200, 60, 200]); }
         else { sound.ding?.(); }
         if (loot.kind === 'key' && !s.real && !s.realDone) {
-          let rx, rz, g2 = 0; do { rx = FX + (Math.random() - 0.5) * (W - 3), rz = FZ + (Math.random() - 0.5) * (D - 3); } while (g2++ < 80 && (Math.hypot(rx - player.pos.x, rz - player.pos.z) < 4 || s.list.some((q) => Math.hypot(q.x - rx, q.z - rz) < 2.4)));
+          // 진짜 상자는 아무 요소도 없는 "맨 모래바닥"에만 묻혀요 (울타리·안내판·물건·다른 구덩이/상자에서 떨어진 곳)
+          const bare = (x, z) => {
+            if (Math.hypot(x - player.pos.x, z - player.pos.z) < 4) return false;
+            if (s.list.some((q) => Math.hypot(q.x - x, q.z - z) < 2.4)) return false;
+            if (Math.hypot(x - st.x, z - st.z) < 3.5) return false;
+            if (world.circles.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 1.5)) return false;
+            if ((world.boxes || []).some((b) => x > b.minx - 1.2 && x < b.maxx + 1.2 && z > b.minz - 1.2 && z < b.maxz + 1.2)) return false;
+            for (const arr of [world.shells, world.sticks]) if (arr && arr.some((o) => !o.gone && !o.held && o.mesh && Math.hypot(o.mesh.position.x - x, o.mesh.position.z - z) < 1.5)) return false;
+            return true;
+          };
+          let rx = FX, rz = FZ, g2 = 0; do { rx = FX + (Math.random() - 0.5) * (W - 4.5), rz = FZ + (Math.random() - 0.5) * (D - 4.5); } while (g2++ < 120 && !bare(rx, rz));
           s.real = { x: rx, z: rz, found: false, opened: false, cool: 0 };
           toast('열쇠에 맞는 진짜 보물상자가 모래 어딘가에 묻혀 있어요! 밟으면 넘어지니 조심!', 4200);
         } else toast(`${loot.ico} ${loot.msg}`, 2800);
