@@ -130,9 +130,11 @@ export function createSky(scene, renderer, water) {
   scene.add(stars);
 
   // 구름
-  const cloudTex = cloudTexture();
+  // 일부 폰에서 구름 그림이 색 픽셀(밴딩)로 보여서 구름 개수를 0 으로 둠. 다시 켜려면 CLOUD_COUNT 를 올리세요.
+  const CLOUD_COUNT = 0;
+  const cloudTex = CLOUD_COUNT ? cloudTexture() : null;
   const clouds = [];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < CLOUD_COUNT; i++) {
     const m = new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false, opacity: 0.95 });
     const s = new THREE.Sprite(m);
     const sc = 90 + Math.random() * 120;
