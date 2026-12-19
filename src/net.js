@@ -134,7 +134,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
       const eat = r.eat ? { kind: EAT_KINDS[r.eat[0]] || 'hold', k: r.eat[1], place: r.eat[2] || 0 } : null;
       ud.cup.visible = !!eat && eat.kind !== 'cola'; ud.sticks.visible = ud.cup.visible; ud.can.visible = !!eat && eat.kind === 'cola';
       if (r.cup && ud.cup.visible) ud.cup.userData.setLevel(r.cup[0], r.cup[1]);
-      r.a.update(dt, { mode: known.includes(r.mode) ? r.mode : 'idle', speed: r.speed, t: time, eat, wash: !!r.raw?.sh, shellTap: !!r.raw?.sc, sparkler: r.raw?.hd === 5, board: r.raw?.hd === 1, snack: r.raw?.hd === 10, carry: [3, 6, 7, 8, 9].includes(r.raw?.hd || 0) });
+      r.a.update(dt, { mode: known.includes(r.mode) ? r.mode : 'idle', speed: r.speed, t: time, eat, wash: !!r.raw?.sh, shellTap: !!r.raw?.sc, sparkler: r.raw?.hd === 5, board: r.raw?.hd === 1, snack: r.raw?.hd === 10, snackEat: r.raw?.hd === 10 && r.raw?.hs === 1, carry: [3, 6, 7, 8, 9].includes(r.raw?.hd || 0) });
       shellProps(r, !!r.raw?.sc, time);
       heldProps(r, r.raw?.hd || 0, r.raw?.hs || 0, r.raw?.fn || '', r.raw?.fk || 0, time);
       { const sy = r.raw?.sy || ''; if (sy !== r.syKey) { r.syKey = sy; if (sy) r.a.say(sy, 3); } }
