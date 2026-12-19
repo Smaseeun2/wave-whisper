@@ -421,13 +421,13 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     if (!text) { sayT = 0; return; }
     const c = document.createElement('canvas'); c.width = 640; c.height = 180;
     const g = c.getContext('2d');
-    g.font = 'bold 46px "Malgun Gothic","Apple SD Gothic Neo",sans-serif';
-    const w = Math.min(620, g.measureText(text).width + 70);
+    g.font = '900 50px "Malgun Gothic","Apple SD Gothic Neo",sans-serif';
+    const w = Math.min(620, g.measureText(text).width + 76);
     g.fillStyle = '#ffffff'; g.strokeStyle = '#2a4a66'; g.lineWidth = 6;
     g.beginPath(); g.roundRect((640 - w) / 2, 10, w, 100, 40); g.fill(); g.stroke();
     g.beginPath(); g.moveTo(300, 108); g.lineTo(320, 160); g.lineTo(346, 108); g.closePath(); g.fill();
     g.fillStyle = '#ffffff'; g.fillRect(304, 104, 40, 8);
-    g.fillStyle = '#1d3347'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 320, 62);
+    g.fillStyle = '#1d3347'; g.strokeStyle = '#1d3347'; g.lineWidth = 3; g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeText(text, 320, 62); g.fillText(text, 320, 62);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
     bubble.scale.set(1.5, 0.42, 1); bubble.center.set(0.5, 0.0); bubble.position.set(0, ((acc.hat?.visible || acc.helmet?.visible) ? 0.66 : 0.42) + 0.14, 0); bubble.renderOrder = 6;

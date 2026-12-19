@@ -86,7 +86,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
   }
   function end() {
     if (cur && cur.cleanup) cur.cleanup();
-    cur = null; meter.on = false; el.box.hidden = true; hideMeter();
+    cur = null; meter.on = false; el.box.hidden = true; el.box.classList.remove('top'); hideMeter();
   }
   function finish(key, value, text, higherBetter = true) {
     const old = best[key];
@@ -357,8 +357,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
     const emojiSprite = (ico) => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.font = '96px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ico, 64, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); sp.scale.setScalar(0.9); sp.renderOrder = 9; return sp; };
     const makeChest = (real = false) => { const c = new THREE.Group(); c.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, 0.3), woodMat), { }), Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.32), goldMat), { })); c.children[0].position.y = 0.13; c.children[1].position.y = 0.29; const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.46, 10, 1, false, 0, Math.PI), woodMat); const hinge = new THREE.Group(); hinge.position.set(0, 0.26, -0.15); lid.position.set(0, 0.04, 0.15); lid.rotation.z = Math.PI / 2; lid.rotation.y = Math.PI / 2; hinge.add(lid); c.add(hinge); c.userData.hinge = hinge; if (real) { c.traverse((o) => { if (o.isMesh && o.material === woodMat) o.material = realWood; if (o.isMesh && o.material === goldMat) o.material = realGold; }); c.scale.setScalar(1); c.userData.big = 1.6; } return c; };
     let s = null; const marks = [];
-    const digBtn = document.createElement('button'); digBtn.type = 'button'; digBtn.id = 'mg-dig'; digBtn.hidden = true; document.body.appendChild(digBtn);
-    digBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); game.onDig(); });
+    const digBtn = document.createElement('div'); digBtn.id = 'mg-dig'; digBtn.hidden = true; document.body.appendChild(digBtn);   // 위쪽에 시간만 (버튼 아님)
     const vib = (ms) => { try { if (matchMedia('(pointer: coarse)').matches && navigator.vibrate) navigator.vibrate(ms); } catch { /* 무시 */ } };
     const game = {
       id: 'treasure', name: '🧭 보물찾기', st,
@@ -373,7 +372,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         el.box.hidden = true; digBtn.hidden = false;   // 안내 칸 없이 파기 버튼만
         this.paintScore();
       },
-      paintScore() { const t = Math.max(0, Math.ceil(s.t)); const near = marks.some((m) => m.chest && !m.opened && Math.hypot(m.cx - player.pos.x, m.cz - player.pos.z) < 2.0); digBtn.textContent = `${near ? '상자 열기!' : '파기!'}  ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · ${s.opened}/${N}`; },
+      paintScore() { const t = Math.max(0, Math.ceil(s.t)); const near = marks.some((m) => m.chest && !m.opened && Math.hypot(m.cx - player.pos.x, m.cz - player.pos.z) < 2.0); digBtn.textContent = `⏱ ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}  ·  💎 ${s.opened} / ${N}`; },
       onDig() {
         if (this.phase !== 'play') return;
         const px = player.pos.x, pz = player.pos.z;
@@ -435,7 +434,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         if (onCape) onCape(); toast('🌈 무지개 망토를 얻었어요! 이제 평생 입을 수 있어요', 4200); if (onSay) onSay('우와! 무지개 망토다!');
         this.checkEnd();
       },
-      done() { this.phase = 'result'; const left = Math.max(0, Math.ceil(s.t)); const val = s.opened * 1000 + s.gems * 100 + left; digBtn.hidden = true; el.box.hidden = false; el.hpbar.hidden = true; hideMeter(); finish('treasure', val, s.opened >= N ? `보물상자 ${N}개를 모두 열었어요! 다이아 ${s.gems}개 💎` : `보물상자 ${s.opened}개를 열었어요 (다이아 ${s.gems}개)`); },
+      done() { this.phase = 'result'; const left = Math.max(0, Math.ceil(s.t)); const val = s.opened * 1000 + s.gems * 100 + left; digBtn.hidden = true; el.box.hidden = false; el.box.classList.add('top'); el.hpbar.hidden = true; hideMeter(); finish('treasure', val, s.opened >= N ? `보물상자 ${N}개를 모두 열었어요! 다이아 ${s.gems}개 💎` : `보물상자 ${s.opened}개를 열었어요 (다이아 ${s.gems}개)`); },
       cleanup() { for (const m of marks) for (const o of m.objs) o.removeFromParent(); marks.length = 0; digBtn.hidden = true; s = null; },
       tick(dt) {
         if (this.phase !== 'play' || !s) return;
