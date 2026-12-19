@@ -406,6 +406,7 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     nameSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
     nameSprite.scale.set(1.1, 0.205, 1); nameSprite.position.set(0, 0.42, 0); nameSprite.renderOrder = 5;
     head.add(nameSprite);
+    updateNameY();
   }
   // 해수욕장 필수 아이템 (대여소에서 5분)
   const acc = {};
@@ -482,7 +483,10 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     for (const k in acc) acc[k].visible = !!accWant[k];
     if (accWant.helmet) acc.hat.visible = false;   // 헬멧을 쓰면 밀짚모자는 숨김
     if (accWant.vest) acc.lei.visible = false;     // 조끼를 입으면 꽃목걸이는 숨김
+    updateNameY();
   }
+  // 모자·헬멧을 쓰면 닉네임이 가려지지 않게 위로 올려요
+  function updateNameY() { if (nameSprite) nameSprite.position.y = (acc.hat?.visible || acc.helmet?.visible) ? 0.66 : 0.42; }
   // ── 흙투성이 (자주 넘어지면 더러워지고 샤워하면 깨끗해져요) ──
   const baseFur = new THREE.Color(fur), baseBelly = new THREE.Color(belly), MUD = new THREE.Color(0x4a2f1a);
   let mud = 0;
