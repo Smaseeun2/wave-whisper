@@ -293,3 +293,9 @@ body.fishing:not(.touch) #fish-hold { display: none; }
 .chip.ico { width: 32px; height: 32px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; font-size: 1rem; line-height: 1; }
 .chip.ico[hidden] { display: none; }
 .chip.ico span { display: block; }
+
+#blow-hold { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(40px, env(safe-area-inset-bottom)); z-index: 15; min-width: 150px; height: 64px; border-radius: 32px; border: 3px solid #fff; background: linear-gradient(180deg, #7fd0ff, #2c9be0); color: #06304d; font-weight: 900; font-size: 1.1rem; touch-action: none; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); }
+#blow-hold[hidden] { display: none; }
+#blow-hold:active { filter: brightness(1.15); }
+body.blowing.touch #actions { display: none; }
+body.blowing #prompt { display: none !important; }

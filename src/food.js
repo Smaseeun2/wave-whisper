@@ -345,7 +345,7 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
     const out = [];
     // 가게 카운터
     const dc = Math.hypot(px - counterPt.x, pz - counterPt.z);
-    if (dc < 4.4 && !player.rest) out.push({ score: dc / 4.4 * 0.45, label: night ? '가게는 낮에만 열어요 (06–19시)' : '🍜 은이네 슈퍼 · 돗자리 · 콜라 · 컵라면', enabled: !night, run: openShop });
+    if (dc < 4.4 && !player.rest) out.push({ score: dc / 4.4 * 0.45, label: night ? '가게는 낮에만 열어요 (06–19시)' : '슈퍼 구경하기', enabled: !night, run: openShop });
     // 돗자리 펼치기
     if (inv.rolled && !player.rest) out.push({ score: 0.8, label: `🧺 ${inv.rolled} 돗자리 펼치기 (최대 ${MAT_KINDS[inv.rolled].max}명 · 10분)`, enabled: !busy, run: spreadMat });
     // 앉기: 돗자리 / 플라스틱 의자

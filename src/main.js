@@ -11,6 +11,7 @@ import { createDock, createSurfboard } from './ride.js';
 import { createBananaRide } from './banana.js';
 import { createFood } from './food.js';
 import { createExtraSeats, SWING } from './seats.js';
+import { createBlower } from './blower.js';
 import { createShowers } from './shower.js';
 import { randomNickname } from './names.js';
 import { createSandDraw } from './sanddraw.js';
@@ -425,6 +426,7 @@ async function main() {
       const ds2 = Math.hypot(px - st.mesh.position.x, pz - st.mesh.position.z);
       if (ds2 < 1.8) cands.push({ score: ds2 / 1.8 * 0.55, label: player.carry ? '공을 내려놓으면 나뭇가지를 잡을 수 있어요' : '🪵 나뭇가지 줍기 · 모래에 그림 그리기', enabled: !player.carry, run: () => pickStick(st) });
     }
+    { const db = blower.near(px, pz); if (db < 2.6) cands.push({ score: db / 2.6 * 0.5, label: '바람 건으로 발 털기', enabled: !player.carry && !player.stick && !player.sparkler, run: () => blower.start(player.trips >= 2 ? 14 : 7) }); }
     // 튜브 대여소
     const hf = world.hut.front, dh = Math.hypot(px - hf.x, pz - hf.z);
     if (dh < 4.2) cands.push({
@@ -1109,6 +1111,7 @@ async function main() {
   const bb = createBananaRide({ scene, fx, sound, player, avatar, toast: (t, ms) => ui.toast(t, ms), isNight: () => sky.state.isNight, startRescue, getNet: () => net });
   const fishing = createFishing({ scene, world, fx, sound, player, avatar, toast: (m, ms) => ui.toast(m, ms) });
   const showers = createShowers({ scene, world, fx, sound: null });
+  const blower = createBlower({ scene, world, fx, sound, avatar, player, toast: (m, ms) => ui.toast(m, ms) });
   const extraSeats = createExtraSeats({ scene, world });   // 보드워크 벤치 + 흔들그네
   // 해변 가게: 돗자리 · 콜라 · 컵라면 (src/food.js)
   const food = createFood({ scene, world, fx, sound, player, avatar, toast: (t, ms) => ui.toast(t, ms), isNight: () => sky.state.isNight, showRewardedAd,
@@ -1162,7 +1165,7 @@ async function main() {
     if (wantsMove && (player.rest || player.emote)) { player.rest = null; if (player.emote && player.emoteT > 0.4) player.emote = null; }
 
     // 감정표현 / 공치기 / 넘어짐 중에는 못 움직임
-    const frozen = !!player.shower || fishing.active || player.tripT >= 0 || !!player.rest || (player.emote && player.emoteT > 0) || adOpen || (vb.active && vb.state === 'over') || mg.freeze;
+    const frozen = !!player.shower || blower.active || fishing.active || player.tripT >= 0 || !!player.rest || (player.emote && player.emoteT > 0) || adOpen || (vb.active && vb.state === 'over') || mg.freeze;
     if (player.emote) { player.emoteT -= dt; if (player.emoteT <= 0) player.emote = null; }
     if (player.hitT > 0) player.hitT -= dt;
 
@@ -1387,12 +1390,13 @@ async function main() {
     if (player.rest?.spot?.kind === 'bench' && camTouchT <= 0) { let d = 0 - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-3 * dt)); cam.dist += (Math.min(cam.dist, 6.5) - cam.dist) * (1 - Math.exp(-3 * dt)); cam.autoYaw = 0; }
     else if (fishing.tickCam(dt)) { let d = player.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const k2 = 1 - Math.exp(-5 * dt); cam.yaw += d * k2; cam.dist += (3.3 - cam.dist) * k2; cam.autoYaw = 0; }
     else if (cam.autoYaw > 0) { cam.autoYaw -= dt; let d = 0 - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-3 * dt)); }
+    if (blower.active) { target.y = heightAt(player.pos.x, player.pos.z) + 0.1; let d = Math.PI + 0.3 - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const k3 = 1 - Math.exp(-5 * dt); cam.yaw += d * k3; cam.dist += (1.6 - cam.dist) * k3; cam.pitch += (0.1 - cam.pitch) * k3; cam.autoYaw = 0; }
     cam.look.lerp(target, 1 - Math.exp(-10 * dt));
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     const px = cam.look.x + Math.sin(cam.yaw) * cp * cam.dist;
     let py = cam.look.y + sp * cam.dist;
     const pz = cam.look.z + Math.cos(cam.yaw) * cp * cam.dist;
-    const floorY = Math.max(heightAt(px, pz), 0.0) + 0.55;
+    const floorY = Math.max(heightAt(px, pz), 0.0) + (blower.active ? 0.2 : 0.55);
     py = Math.max(py, floorY);
     let cx = clamp(px, -150, 150), cz = clamp(pz, -140, 60), cyy = py;
     // 대여소 같은 큰 건물에 카메라가 파고들면: 건물이 없는 쪽으로 시점을 천천히 돌리고, 그래도 막히면 건물 앞에서 멈춤
@@ -1485,6 +1489,14 @@ async function main() {
     if (nightTick <= 0) { nightTick = 0.25; world.setNight(night, isNight); }
 
     fishing.update(dt, time);
+    blower.update(dt, time);
+    // 바다에 들어가도 흙이 씻겨요 (물에 3초쯤 있으면 깨끗)
+    if (player.trips > 0 && !player.shower && player.depth > 0.45) {
+      player.seaT = (player.seaT || 0) + dt;
+      const m0 = player.trips >= 2 ? 1 : player.trips * 0.3;
+      avatar.setMud(Math.max(0, m0 * (1 - player.seaT / 3)));
+      if (player.seaT >= 3) { player.trips = 0; player.seaT = 0; avatar.setMud(0); ui.toast('바닷물에 흙이 씻겨 내려갔어요', 2400); }
+    } else if (player.seaT) player.seaT = 0;
     showerStep(dt); showers.update(dt, time, showerBusy());
     net.flags.rs = player.escort === 'rescue' ? (rescue.phase === 'carry' ? 2 : 1) : 0; net.flags.sh = player.shower ? player.shower.i + 1 : 0; net.flags.md = player.trips >= 2 ? 1 : 0;
     if (entered) stepPlayer(dt, time);
@@ -1611,7 +1623,7 @@ async function main() {
     teleport(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) player.yaw = yaw; player.vel.set(0, 0, 0); },
     enter() { enterBtn.click(); },
     giveTube(min = 5) { tubeUntil = Date.now() + min * 60000; },
-    mg, rescue, lg, bb, food, surfBoard, openRental, openShell, lightSparkler, doCapture, giveItem(id, m = 5) { if (id === 'tube') tubeUntil = Date.now() + m * 60000; else itemUntil[id] = Date.now() + m * 60000; syncItems(); }, get shellNext() { return shellNext; }, set shellNext(v) { shellNext = v; },
+    mg, rescue, lg, blower, bb, food, surfBoard, openRental, openShell, lightSparkler, doCapture, giveItem(id, m = 5) { if (id === 'tube') tubeUntil = Date.now() + m * 60000; else itemUntil[id] = Date.now() + m * 60000; syncItems(); }, get shellNext() { return shellNext; }, set shellNext(v) { shellNext = v; },
     pickStick(i = 3) { pickStick(world.sticks[i]); }, putDownStick, sandDraw, drawPt, crabPinch, mouse, computeDrawPoint, drawStep,
     pickNearestBall() { const b = world.balls[0]; pickBall(b); },
     interact() { runInteraction(); },
