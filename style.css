@@ -38,8 +38,8 @@ kbd { font: 700 0.75em var(--sans); padding: 1px 6px; border-radius: 5px; backgr
 
 #keyhelp { position: absolute; left: 14px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; max-width: 70vw; font-size: 0.74rem; opacity: 0.88; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); pointer-events: none; }
 /* ── 모바일 조작: 이동 조이스틱은 오른쪽, 행동 버튼은 왼쪽 ── */
-#actions { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(30px, env(safe-area-inset-bottom)); display: none; grid-template-columns: repeat(2, 62px); gap: 12px; }
-.round { position: relative; width: 62px; height: 62px; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.75); background: rgba(10, 36, 60, 0.55); color: #fff; backdrop-filter: blur(6px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); transition: transform .08s, background .12s; }
+#actions { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(30px, env(safe-area-inset-bottom)); display: none; grid-template-columns: repeat(3, 56px); gap: 10px; }
+.round { position: relative; width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.75); background: rgba(10, 36, 60, 0.55); color: #fff; backdrop-filter: blur(6px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); transition: transform .08s, background .12s; }
 .round .ic { font-size: 1.45rem; line-height: 1; display: block; }
 .round small { font-size: 0.62rem; font-weight: 700; line-height: 1; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
 .round:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.35); }
@@ -60,8 +60,8 @@ kbd { font: 700 0.75em var(--sans); padding: 1px 6px; border-radius: 5px; backgr
 .touch #bb { bottom: 200px; }
 @media (max-height: 460px) {
   #joystick { width: 118px; height: 118px; bottom: 16px; } #joystick .knob { width: 52px; height: 52px; margin: -26px 0 0 -26px; }
-  #actions { bottom: 12px; grid-template-columns: repeat(2, 52px); gap: 8px; }
-  .round { width: 52px; height: 52px; } .round .ic { font-size: 1.2rem; }
+  #actions { bottom: 12px; grid-template-columns: repeat(3, 48px); gap: 7px; }
+  .round { width: 48px; height: 48px; } .round .ic { font-size: 1.1rem; }
   .touch #prompt { bottom: 140px; } .touch #eatpanel, .touch #bb { bottom: 130px; }
 }
 
