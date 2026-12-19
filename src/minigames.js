@@ -428,7 +428,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
       const p = new THREE.Vector3(real.x, gy(real.x, real.z) + 0.6, real.z);
       sound.shell?.(); fx.sparkle(p, col(0xffe08a), 30); fx.confetti(p, 60); sound.cheer(0.8); vib([100, 50, 100, 50, 100, 50, 300]);
       real.sp = emojiSprite('🌈'); real.sp.scale.setScalar(1.3); real.sp.position.copy(p); root.add(real.sp);
-      if (onCape) onCape(); toast('🌈 무지개 파마머리를 얻었어요! 24시간 동안 입을 수 있어요', 4200); if (onSay) onSay('우와! 무지개 파마머리다!');
+      if (onCape) onCape(); toast('🌈 무지개 망토를 얻었어요! 24시간 동안 입을 수 있어요', 4200); if (onSay) onSay('우와! 무지개 망토다!');
     }
     api.realCands = (px, pz) => {
       if (!real.on || real.opened) return null;

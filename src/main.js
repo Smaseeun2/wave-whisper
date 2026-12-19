@@ -177,16 +177,16 @@ async function main() {
   const vg = { on: false, hitCd: 0 };
   const playingVb = () => vb.active || vg.on;
   const CAPE_MS = 24 * 3600 * 1000;
-  let spinT = -1;   // 무지개 파마머리를 얻으면 두 바퀴 빙글빙글
+  let spinT = -1;   // 무지개 망토를 얻으면 두 바퀴 빙글빙글
   const mg = createMinigames({ scene, world, fx, sound, player, isNight: () => sky.state.isNight, toast: (m, ms) => ui.toast(m, ms), giveMelon: () => giveMelon(), onSay: (t) => sayOtter(t, 3), onTrip: () => startTrip(), onCape: () => { spinT = 0; try { localStorage.setItem('beach-cape', String(Date.now() + CAPE_MS)); localStorage.setItem('beach-cape-off', '0'); } catch { /* 무시 */ } avatar.setAccessory('cape', true); syncCapeUI(); } });
-  // 무지개 파마머리는 24시간 동안만 입어요 (끝나면 사라져요)
+  // 무지개 망토는 24시간 동안만 입어요 (끝나면 사라져요)
   const capeLeft = () => { try { const v = localStorage.getItem('beach-cape'); if (!v) return 0; if (v === '1') { localStorage.setItem('beach-cape', String(Date.now() + CAPE_MS)); return CAPE_MS; } return Number(v) - Date.now(); } catch { return 0; } };
   const capeOff = () => { try { return localStorage.getItem('beach-cape-off') === '1'; } catch { return false; } };
   // 설정(?)에서 벗고 쓸 수 있어요 (갖고 있는 동안만 보여요)
   const syncCapeUI = () => { const own = capeLeft() > 0; $('#row-cape').hidden = !own; $('#set-cape').checked = !capeOff(); };
   $('#set-cape').addEventListener('change', (e) => { try { localStorage.setItem('beach-cape-off', e.target.checked ? '0' : '1'); } catch { /* 무시 */ } avatar.setAccessory('cape', e.target.checked && capeLeft() > 0); });
   if (capeLeft() > 0) { avatar.setAccessory('cape', !capeOff()); syncCapeUI(); } else { try { localStorage.removeItem('beach-cape'); } catch { /* 무시 */ } }
-  setInterval(() => { if (capeLeft() <= 0 && (localStorage.getItem('beach-cape') || avatar.getAccessories().includes('cape'))) { const worn = avatar.getAccessories().includes('cape'); avatar.setAccessory('cape', false); try { localStorage.removeItem('beach-cape'); localStorage.removeItem('beach-cape-off'); } catch { /* 무시 */ } syncCapeUI(); if (worn) ui.toast('🌈 무지개 파마머리가 사라졌어요 (24시간이 지났어요)', 3600); } }, 15000);
+  setInterval(() => { if (capeLeft() <= 0 && (localStorage.getItem('beach-cape') || avatar.getAccessories().includes('cape'))) { const worn = avatar.getAccessories().includes('cape'); avatar.setAccessory('cape', false); try { localStorage.removeItem('beach-cape'); localStorage.removeItem('beach-cape-off'); } catch { /* 무시 */ } syncCapeUI(); if (worn) ui.toast('🌈 무지개 망토가 사라졌어요 (24시간이 지났어요)', 3600); } }, 15000);
 
   // ── 공 다루기 ──
   function pickBall(b) {

@@ -218,6 +218,7 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
 
   // st: { mode, speed(0~1.5), t, carry, hit(0~1), air(bool) }
   function update(dt, st) {
+    if (acc.cape && acc.cape.visible) { const sp = Math.min(1, (st.speed || 0)); acc.cape.userData.cloth.rest(st.t || 0, sp); }
     if (sayT > 0) { sayT -= dt; if (sayT <= 0 && bubble) bubble.visible = false; }
     if (nameSprite) nameSprite.visible = view.names;
     const t = st.t;
@@ -435,7 +436,7 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     g.fillStyle = '#1d3347'; g.strokeStyle = '#1d3347'; g.lineWidth = 3; g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeText(text, 320, 62); g.fillText(text, 320, 62);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-    bubble.scale.set(1.5, 0.42, 1); bubble.center.set(0.5, 0.0); bubble.position.set(0, ((acc.hat?.visible || acc.helmet?.visible) ? 0.66 : acc.cape?.visible ? 0.6 : 0.42) + 0.14, 0); bubble.renderOrder = 6;
+    bubble.scale.set(1.5, 0.42, 1); bubble.center.set(0.5, 0.0); bubble.position.set(0, ((acc.hat?.visible || acc.helmet?.visible) ? 0.66 : 0.42) + 0.14, 0); bubble.renderOrder = 6;
     head.add(bubble); sayT = dur;
   }
   // 해수욕장 필수 아이템 (대여소에서 5분)
@@ -468,24 +469,40 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     const gsCap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.05, 10), new THREE.MeshBasicMaterial({ color: 0xff8a2a })); gsCap.position.y = 0.2; gs.add(gsCap);
     arms[1].p.add(gs); acc.glowstick = gs;
 
-    // 무지개 파마머리 (보물찾기 진짜 보물, 24시간): 머리 위·뒤쪽에 7색 곱슬 뭉치 (내부 이름은 'cape' 그대로)
+    // 무지개 망토 (보물찾기 진짜 보물): 등 뒤에서 펄럭여요
     const cape = new THREE.Group();
     {
-      const rb = [0xff5252, 0xff9f43, 0xffe14d, 0x5fd068, 0x4dabf7, 0x5c6bd6, 0xb36bd8];
-      const mats = rb.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, emissive: c, emissiveIntensity: 0.12 }));
-      const curl = new THREE.IcosahedronGeometry(1, 1);
-      let n = 0;
-      const put = (theta, phi, r, size) => {
-        const x = Math.sin(theta) * Math.sin(phi) * r * 1.05, y = Math.cos(theta) * r * 0.95, z = Math.sin(theta) * Math.cos(phi) * r;
-        if (z > 0.1 && y < 0.2) return;                      // 얼굴 앞쪽은 비워요
-        if (Math.abs(x) > 0.2 && y < 0.17) return;            // 귀 둘레도 비워요
-        const m = new THREE.Mesh(curl, mats[n++ % 7]); m.position.set(x, y, z); m.scale.setScalar(size * (0.9 + 0.25 * ((n * 7) % 5) / 4)); cape.add(m);
+      // 한 장의 천: 어깨에서 등을 감싸며 내려오고, 아래로 갈수록 넓어져요 (세로 무지개 줄무늬 + 위쪽 금빛 띠)
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const cx = cv.getContext('2d');
+      const rb = ['#ff5252', '#ff9f43', '#ffe14d', '#5fd068', '#4dabf7', '#5c6bd6', '#b36bd8'];
+      rb.forEach((c, k) => { cx.fillStyle = c; cx.fillRect(k * 256 / 7, 0, 256 / 7 + 1, 128); });
+      const sh = cx.createLinearGradient(0, 0, 0, 128); sh.addColorStop(0, 'rgba(255,255,255,0.18)'); sh.addColorStop(1, 'rgba(0,0,0,0.12)'); cx.fillStyle = sh; cx.fillRect(0, 0, 256, 128);
+      cx.fillStyle = '#ffd34a'; cx.fillRect(0, 0, 256, 11);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const NX = 14, NY = 10, LEN = 0.5;
+      const geo = new THREE.PlaneGeometry(1, 1, NX, NY);
+      const base = geo.attributes.position.array.slice();
+      const uv = geo.attributes.uv.array;
+      const pos = geo.attributes.position;
+      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65, side: THREE.DoubleSide, emissive: 0x222222 });
+      const mesh = new THREE.Mesh(geo, mat); cape.add(mesh);
+      cape.userData.cloth = { geo, base, pos, uv, NX, NY, LEN };
+      const rest = (t, sp) => {   // t: 시간, sp: 속도(0..1)
+        for (let k = 0; k < pos.count; k++) {
+          const u = uv[k * 2], v = 1 - uv[k * 2 + 1];            // u 0..1 가로, v 0 어깨 → 1 아랫단
+          const w = 0.30 + 0.26 * v; let x = (u - 0.5) * 2 * w;       // 아래로 갈수록 넓어짐
+          const sm = Math.min(1, v * 2.2), sm2 = sm * sm * (3 - 2 * sm);
+          let y = -v * LEN, z = 0.02 - 0.2 * sm2 + 0.7 * x * x;     // 어깨는 몸에 닿게, 등 곡면 바깥쪽으로 띄워서 몸을 뚫지 않아요
+          z -= v * v * (0.05 + sp * 0.5); y += v * v * sp * 0.1;     // 달리면 뒤로 휘날려요 (항상 뒤쪽으로만)
+          const wave = (0.5 + 0.5 * Math.sin(t * 5.5 + v * 3.2 + x * 5)) * (0.012 + sp * 0.07) * v;
+          z -= wave; x += Math.sin(t * 4 + v * 2.4) * 0.012 * v * (0.4 + sp);
+          pos.setXYZ(k, x, y, z);
+        }
+        pos.needsUpdate = true; geo.computeVertexNormals();
       };
-      put(0, 0, 0.3, 0.085);
-      for (const [th, cnt, sz] of [[0.5, 6, 0.082], [0.95, 10, 0.085], [1.4, 13, 0.08], [1.75, 14, 0.07]]) for (let k = 0; k < cnt; k++) put(th, (k / cnt) * Math.PI * 2 + th, 0.3 + (th > 1 ? 0.01 : 0.0), sz);
-      for (let k = 0; k < 9; k++) put(0.75 + (k % 3) * 0.35, (k / 9) * Math.PI * 2 + 0.3, 0.37, 0.07);   // 겉에 한 겹 더 (볼륨)
+      cape.userData.cloth.rest = rest; rest(0, 0);
     }
-    cape.visible = false; head.add(cape); acc.cape = cape;
+    cape.position.set(0, 0.9, -0.2); cape.visible = false; body.add(cape); acc.cape = cape;
 
     const hat = new THREE.Group();
     const straw = new THREE.MeshStandardMaterial({ color: 0xe9c978, roughness: 0.95 });
@@ -548,13 +565,12 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     accWant[name] = !!on;
     for (const k in acc) acc[k].visible = !!accWant[k];
     if (accWant.glowglass) acc.sunglasses.visible = false;
-    if (accWant.cape) acc.hat.visible = false;     // 파마머리를 하면 모자는 숨김 (겹침 방지)
-    if (accWant.helmet) { acc.hat.visible = false; acc.cape.visible = false; }   // 헬멧을 쓰면 밀짚모자는 숨김
+    if (accWant.helmet) acc.hat.visible = false;   // 헬멧을 쓰면 밀짚모자는 숨김
     if (accWant.vest) acc.lei.visible = false;     // 조끼를 입으면 꽃목걸이는 숨김
     updateNameY();
   }
   // 모자·헬멧을 쓰면 닉네임이 가려지지 않게 위로 올려요
-  function updateNameY() { if (nameSprite) nameSprite.position.y = (acc.hat?.visible || acc.helmet?.visible) ? 0.66 : acc.cape?.visible ? 0.6 : 0.42; }
+  function updateNameY() { if (nameSprite) nameSprite.position.y = (acc.hat?.visible || acc.helmet?.visible) ? 0.66 : 0.42; }
   // ── 흙투성이 (자주 넘어지면 더러워지고 샤워하면 깨끗해져요) ──
   const baseFur = new THREE.Color(fur), baseBelly = new THREE.Color(belly), MUD = new THREE.Color(0x4a2f1a);
   let mud = 0;

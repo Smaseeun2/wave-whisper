@@ -187,7 +187,7 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
   document.body.append(ui, holdBtn);
   const uZone = ui.querySelector('.fu-zone'), uFish = ui.querySelector('.fu-fish'), uProg = ui.querySelector('.fu-prog i');
   const R = { bar: 0.3, v: 0, fish: 0.5, ft: 0.5, fw: 0, prog: 0.3, hold: false, k: 0 };
-  const BAR = [0.42, 0.35, 0.29, 0.23, 0.18, 0.14, 0.11], FSP = [0.35, 0.55, 0.8, 1.1, 1.5, 1.9, 2.4];
+  const BAR = [0.52, 0.46, 0.4, 0.35, 0.31, 0.27, 0.24], FSP = [0.3, 0.42, 0.55, 0.7, 0.85, 1.0, 1.15];   // 초록 칸은 크게, 물고기는 천천히 (쉬운 난이도)
   const setHold = (v) => { R.hold = v; };
   window.addEventListener('keydown', (e) => { if (S.st === 'reel' && (e.code === 'Space' || e.code === 'KeyE')) { e.preventDefault(); setHold(true); } });
   window.addEventListener('keyup', (e) => { if (e.code === 'Space' || e.code === 'KeyE') setHold(false); });
@@ -208,7 +208,7 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
     if (!on) icon.visible = false; ui.hidden = !on; holdBtn.hidden = !on; document.body.classList.toggle('fishing', on); }
   function hook() {
     if (S.st !== 'bite') return;
-    R.k = rollGrade(); R.bar = BAR[R.k] / 2; R.v = 0; R.fish = 0.08; R.ft = 0.1; R.fw = 0.6; R.prog = 0.3; R.hold = false;   // 바와 물고기 모두 아래에서 시작
+    R.k = rollGrade(); R.bar = BAR[R.k] / 2; R.v = 0; R.fish = 0.08; R.ft = 0.1; R.fw = 0.6; R.prog = 0.4; R.hold = false;   // 바와 물고기 모두 아래에서 시작
     S.st = 'reel'; avatar.root.add(icon); icon.visible = true; iconT = 0; sound.hook?.();
     uFish.style.color = '#' + new THREE.Color(GRADES[R.k].color).getHexString();
     uZone.style.height = (BAR[R.k] * 100) + '%';
@@ -224,10 +224,10 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
     if (R.bar < size / 2) { R.bar = size / 2; R.v = R.v < -0.4 ? -R.v * 0.35 : 0; }
     if (R.bar > 1 - size / 2) { R.bar = 1 - size / 2; R.v = 0; }
     // 물고기: 이리저리 튀어요 (등급이 높을수록 빠르고 변덕스러움)
-    R.fw -= dt; if (R.fw <= 0) { R.fw = rnd(0.35, 1.0) / (0.6 + FSP[k] * 0.5); R.ft = rnd(0.05, 0.95); }
+    R.fw -= dt; if (R.fw <= 0) { R.fw = rnd(0.5, 1.3) / (0.7 + FSP[k] * 0.4); R.ft = rnd(0.05, 0.95); }
     const d = R.ft - R.fish; R.fish += Math.sign(d) * Math.min(Math.abs(d), FSP[k] * 0.55 * dt * (1 + Math.abs(d) * 1.5));
     const inside = Math.abs(R.fish - R.bar) < size / 2;
-    R.prog += (inside ? 0.21 - k * 0.012 : -(0.14 + k * 0.03)) * dt;
+    R.prog += (inside ? 0.26 - k * 0.006 : -(0.09 + k * 0.012)) * dt;
     R.prog = Math.min(1, R.prog);
     uZone.style.bottom = ((R.bar - size / 2) * 100) + '%';
     uFish.style.bottom = (R.fish * 100) + '%'; uFish.style.transform = `translate(-50%, 50%) rotate(${Math.sin(time * 14) * 8}deg)`;
