@@ -30,7 +30,7 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
 // 서버(방)는 두 개: 낮 서버 / 밤 서버. 각 방은 접속자·보트·배구·캠프파이어 상태를 따로 가져요.
 const mkRoom = () => ({ players: new Map(), nextId: 1, vball: null, boat: null, fire: { lit: false, n: 0 } });
 const rooms = { day: mkRoom(), night: mkRoom() };
-const ACC = new Set(['hat', 'sunglasses', 'lei', 'vest', 'helmet', 'glowband', 'glowstick', 'glowglass']);
+const ACC = new Set(['hat', 'sunglasses', 'lei', 'vest', 'helmet', 'glowband', 'glowstick', 'glowglass', 'cape']);
 const VST = new Set(['serve', 'rally', 'over']);
 const PHASES = new Set(['lobby', 'count', 'run', 'return', 'dock']);
 const arr = (a, n, lo, hi) => (Array.isArray(a) ? a.slice(0, n).map((v) => num(v, lo, hi)) : []);

@@ -32,7 +32,7 @@ export function makeMelonHalf(R = 0.5) {
 }
 
 let marks_near = () => false;
-export function createMinigames({ scene, world, fx, sound, player, isNight, toast, giveMelon, onSay }) {
+export function createMinigames({ scene, world, fx, sound, player, isNight, toast, giveMelon, onSay, onTrip, onCape }) {
   const $ = (s) => document.querySelector(s);
   const el = { melon: $('#mg-melon'), hpbar: $('#mg-hpbar'), hp: $('#mg-hp'), box: $('#mg'), title: $('#mg-title'), sub: $('#mg-sub'), score: $('#mg-score'), label: $('#mg-label'), meterWrap: $('#mg-meterwrap'), zone: $('#mg-zone'), needle: $('#mg-needle'), ticks: $('#mg-ticks'), btn: $('#mg-btn'), hint: $('#mg-hint') };
   let best = {};
@@ -319,7 +319,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
     const field = new THREE.Group(); root.add(field);
     // 모래밭 바닥 + 밧줄 울타리 (입구는 바다 쪽 가운데)
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ color: 0xe9d3a0, roughness: 1 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.set(FX, gy(FX, FZ) + 0.02, FZ); field.add(floor);
+    floor.rotation.x = -Math.PI / 2; floor.position.set(FX, gy(FX, FZ) + 0.02, FZ); floor.visible = false;   // 바닥 색 없음 (울타리만)
     const post = std(0x6b4a2b), rope = new THREE.MeshStandardMaterial({ color: 0xe6d3a3, roughness: 1 });
     const corners = [[-W / 2, -D / 2], [W / 2, -D / 2], [W / 2, D / 2], [-W / 2, D / 2]];
     const sides = [[[-W / 2, -D / 2], [-1.6, -D / 2]], [[1.6, -D / 2], [W / 2, -D / 2]], [[W / 2, -D / 2], [W / 2, D / 2]], [[W / 2, D / 2], [-W / 2, D / 2]], [[-W / 2, D / 2], [-W / 2, -D / 2]]];
@@ -338,6 +338,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
     const bowlGeo = new THREE.SphereGeometry(0.4, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), bowlMat = new THREE.MeshStandardMaterial({ color: 0x7a5a30, roughness: 1, side: THREE.BackSide });
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xffc933, roughness: 0.3, metalness: 0.6, emissive: 0x6a4500, emissiveIntensity: 0.4 }), woodMat = std(0x8a5a2b);
     // 상자 속 물건 (랜덤): kind 'good' 좋아하는 것 · 'bad' 싫어하는 것 · 'gem' · 'paper' · 'key'
+    const realWood = new THREE.MeshStandardMaterial({ color: 0x7a1fa2, roughness: 0.4, metalness: 0.2 }), realGold = new THREE.MeshStandardMaterial({ color: 0xfff08a, roughness: 0.2, metalness: 0.8, emissive: 0xffc933, emissiveIntensity: 0.9 });
     const LOOT = [
       { ico: '💎', name: '다이아 보석', kind: 'gem', w: 2, msg: '반짝반짝 다이아 보석이다!', say: '우와 반짝반짝!' },
       { ico: '📜', name: '꽝 쪽지', kind: 'paper', w: 3, msg: '쪽지에는 "꽝"이라고 쓰여 있어요', say: '꽝이래...' },
@@ -354,7 +355,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
     ];
     const pickLoot = () => { let r = Math.random() * LOOT.reduce((a, b) => a + b.w, 0); for (const l of LOOT) { r -= l.w; if (r <= 0) return l; } return LOOT[1]; };
     const emojiSprite = (ico) => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.font = '96px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ico, 64, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); sp.scale.setScalar(0.9); sp.renderOrder = 9; return sp; };
-    const makeChest = () => { const c = new THREE.Group(); c.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, 0.3), woodMat), { }), Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.32), goldMat), { })); c.children[0].position.y = 0.13; c.children[1].position.y = 0.29; const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.46, 10, 1, false, 0, Math.PI), woodMat); const hinge = new THREE.Group(); hinge.position.set(0, 0.26, -0.15); lid.position.set(0, 0.04, 0.15); lid.rotation.z = Math.PI / 2; lid.rotation.y = Math.PI / 2; hinge.add(lid); c.add(hinge); c.children[1].visible = true; c.userData.hinge = hinge; return c; };
+    const makeChest = (real = false) => { const c = new THREE.Group(); c.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, 0.3), woodMat), { }), Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.32), goldMat), { })); c.children[0].position.y = 0.13; c.children[1].position.y = 0.29; const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.46, 10, 1, false, 0, Math.PI), woodMat); const hinge = new THREE.Group(); hinge.position.set(0, 0.26, -0.15); lid.position.set(0, 0.04, 0.15); lid.rotation.z = Math.PI / 2; lid.rotation.y = Math.PI / 2; hinge.add(lid); c.add(hinge); c.userData.hinge = hinge; if (real) { c.traverse((o) => { if (o.isMesh && o.material === woodMat) o.material = realWood; if (o.isMesh && o.material === goldMat) o.material = realGold; }); c.scale.setScalar(1); c.userData.big = 1.6; } return c; };
     let s = null; const marks = [];
     const digBtn = document.createElement('button'); digBtn.type = 'button'; digBtn.id = 'mg-dig'; digBtn.hidden = true; document.body.appendChild(digBtn);
     digBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); game.onDig(); });
@@ -378,7 +379,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         const px = player.pos.x, pz = player.pos.z;
         // 가까이 있는 닫힌 상자가 있으면 먼저 열어요
         const box = marks.find((m) => m.chest && !m.opened && Math.hypot(m.cx - px, m.cz - pz) < 2.0);
-        if (box) { this.openChest(box); return; }
+        if (box) { if (box.real) this.openReal(box); else this.openChest(box); return; }
         if (!inField(px, pz)) { toast('울타리 안쪽 모래밭에서 파 주세요', 1600); return; }
         if (marks.some((m) => !m.chest && Math.hypot(m.x - px, m.z - pz) < 0.5)) { toast('이미 판 자리예요', 1200); return; }
         const g0 = gy(px, pz), ang = Math.random() * Math.PI * 2;
@@ -390,6 +391,12 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         }
         marks.push({ x: px, z: pz, objs });
         sound.hit?.(0.35); fx.sparkle(new THREE.Vector3(px, g0 + 0.25, pz), col(0xe9d3a0), 10); vib(40);
+        if (s.real && !s.real.found && Math.hypot(s.real.x - px, s.real.z - pz) < DIG_R) {
+          s.real.found = true; const rc = makeChest(true); rc.position.set(s.real.x, g0 + 0.03, s.real.z); rc.scale.setScalar(0.01); root.add(rc);
+          marks.push({ x: 1e9, z: 1e9, cx: s.real.x, cz: s.real.z, objs: [rc], chest: rc, t: 0, opened: false, real: true });
+          sound.ding(); fx.sparkle(new THREE.Vector3(s.real.x, g0 + 0.6, s.real.z), col(0xfff08a), 26); vib([80, 40, 80, 40, 240]);
+          toast('진짜 보물상자를 찾았어요! 가까이서 열어 보세요', 2800); this.paintScore(); return;
+        }
         const tr = s.list.find((q) => !q.found && Math.hypot(q.x - px, q.z - pz) < DIG_R);
         if (tr) {
           tr.found = true; s.found++;
@@ -410,9 +417,23 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         else if (loot.kind === 'good') { fx.sparkle(p, col(0xff9ecb), 14); sound.cheer(0.35); vib(80); }
         else if (loot.kind === 'bad') { sound.fail?.(); vib([200, 60, 200]); }
         else { sound.ding?.(); }
-        toast(`${loot.ico} ${loot.msg}`, 2800); if (onSay) onSay(loot.say);
+        if (loot.kind === 'key' && !s.real && !s.realDone) {
+          let rx, rz, g2 = 0; do { rx = FX + (Math.random() - 0.5) * (W - 3), rz = FZ + (Math.random() - 0.5) * (D - 3); } while (g2++ < 80 && (Math.hypot(rx - player.pos.x, rz - player.pos.z) < 4 || s.list.some((q) => Math.hypot(q.x - rx, q.z - rz) < 2.4)));
+          s.real = { x: rx, z: rz, found: false, opened: false, cool: 0 };
+          toast('열쇠에 맞는 진짜 보물상자가 모래 어딘가에 묻혀 있어요! 밟으면 넘어지니 조심!', 4200);
+        } else toast(`${loot.ico} ${loot.msg}`, 2800);
+        if (onSay) onSay(loot.say);
         this.paintScore();
-        if (s.opened >= N) setTimeout(() => { if (cur === this && this.phase === 'play') this.done(); }, 1800);
+        this.checkEnd();
+      },
+      checkEnd() { if (s.opened >= N && (!s.real || s.real.opened)) setTimeout(() => { if (cur === this && this.phase === 'play') this.done(); }, 2200); },
+      openReal(m) {
+        m.opened = true; s.real.opened = true; s.realDone = true; m.open = 0;
+        const p = new THREE.Vector3(m.cx, gy(m.cx, m.cz) + 0.6, m.cz);
+        sound.shell?.(); fx.sparkle(p, col(0xffe08a), 30); fx.confetti(p, 60); sound.cheer(0.8); vib([100, 50, 100, 50, 100, 50, 300]);
+        const sp = emojiSprite('🌈'); sp.scale.setScalar(1.3); sp.position.copy(p); root.add(sp); m.objs.push(sp); m.sp = sp; m.spT = 0;
+        if (onCape) onCape(); toast('🌈 무지개 망토를 얻었어요! 이제 평생 입을 수 있어요', 4200); if (onSay) onSay('우와! 무지개 망토다!');
+        this.checkEnd();
       },
       done() { this.phase = 'result'; const left = Math.max(0, Math.ceil(s.t)); const val = s.opened * 1000 + s.gems * 100 + left; digBtn.hidden = true; el.box.hidden = false; el.hpbar.hidden = true; hideMeter(); finish('treasure', val, s.opened >= N ? `보물상자 ${N}개를 모두 열었어요! 다이아 ${s.gems}개 💎` : `보물상자 ${s.opened}개를 열었어요 (다이아 ${s.gems}개)`); },
       cleanup() { for (const m of marks) for (const o of m.objs) o.removeFromParent(); marks.length = 0; digBtn.hidden = true; s = null; },
@@ -420,6 +441,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         if (this.phase !== 'play' || !s) return;
         s.t -= dt; this.paintScore();
         if (s.t <= 0) { this.done(); return; }
+        if (s.real && !s.real.found) { s.real.cool -= dt; if (s.real.cool <= 0 && Math.hypot(s.real.x - player.pos.x, s.real.z - player.pos.z) < 0.85) { s.real.cool = 2.5; if (onTrip) onTrip(); } }
         // 가장 가까운 보물까지의 거리로 열기(0~1)를 계산 → 막대 · 소리 · 진동
         let d = 1e9; for (const q of s.list) if (!q.found) d = Math.min(d, Math.hypot(q.x - player.pos.x, q.z - player.pos.z));
         const c = inField(player.pos.x, player.pos.z) ? clamp(1 - d / 7, 0, 1) : 0;   // (화면 표시 없이 소리·진동으로만 알려줘요)
@@ -431,7 +453,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
     };
     api.debugTreasure = () => s;
     marks_near = () => marks.some((m) => m.chest && !m.opened && Math.hypot(m.cx - player.pos.x, m.cz - player.pos.z) < 2.0);
-    api.treasureTick = (dt) => { for (const m of marks) if (m.chest) { m.t += dt; m.chest.scale.setScalar(Math.min(1, m.t * 3)); if (m.opened) { m.open = Math.min(1, (m.open || 0) + dt * 3); m.chest.userData.hinge.rotation.x = -m.open * 1.9; if (m.sp) { m.spT += dt; m.sp.position.y = gy(m.cx, m.cz) + 0.5 + Math.min(1, m.spT * 1.6) * 0.9; m.sp.material.opacity = m.spT > 2.2 ? Math.max(0, 1 - (m.spT - 2.2) * 2) : 1; } } } };
+    api.treasureTick = (dt) => { for (const m of marks) if (m.chest) { m.t += dt; m.chest.scale.setScalar(Math.min(1, m.t * 3) * (m.chest.userData.big || 1)); if (m.opened) { m.open = Math.min(1, (m.open || 0) + dt * 3); m.chest.userData.hinge.rotation.x = -m.open * 1.9; if (m.sp) { m.spT += dt; m.sp.position.y = gy(m.cx, m.cz) + 0.5 + Math.min(1, m.spT * 1.6) * 0.9; m.sp.material.opacity = m.spT > 2.2 ? Math.max(0, 1 - (m.spT - 2.2) * 2) : 1; } } } };
     return game;
   })();
 

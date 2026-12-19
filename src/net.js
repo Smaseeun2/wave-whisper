@@ -138,7 +138,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
       r.a.setTube(r.tube);
       r.a.setMud(r.raw && r.raw.md ? 1 : 0);
       const acs = (r.raw && r.raw.ac) || [], key = acs.join(',');
-      if (r.accKey !== key) { r.accKey = key; for (const n of ['hat', 'sunglasses', 'lei', 'vest', 'helmet', 'glowband', 'glowstick', 'glowglass']) r.a.setAccessory(n, acs.includes(n)); }
+      if (r.accKey !== key) { r.accKey = key; for (const n of ['hat', 'sunglasses', 'lei', 'vest', 'helmet', 'glowband', 'glowstick', 'glowglass', 'cape']) r.a.setAccessory(n, acs.includes(n)); }
       const mt = r.raw && r.raw.mt, mkey = mt ? mt.join(',') : '';
       if (r.matKey !== mkey) {
         r.matKey = mkey;

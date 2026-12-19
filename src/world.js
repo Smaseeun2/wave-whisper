@@ -362,7 +362,7 @@ export function buildWorld(scene, fx) {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(court.w - 0.1, court.d - 0.1), new THREE.MeshStandardMaterial({ color: 0xf6e6b8, roughness: 1, transparent: true, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -1 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(court.cx, heightAt(court.cx, court.cz) + 0.012, court.cz);
-    cg.add(floor);
+    // (코트 바닥의 하얀 반투명 사각형은 없앴어요 — 흰 선만 남겨요)
     // 네트 기둥 + 네트
     const ny = heightAt(court.cx, court.cz);
     for (const z of [court.minZ - 0.4, court.maxZ + 0.4]) {

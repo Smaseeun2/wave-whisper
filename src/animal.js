@@ -218,6 +218,7 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
 
   // st: { mode, speed(0~1.5), t, carry, hit(0~1), air(bool) }
   function update(dt, st) {
+    if (acc.cape && acc.cape.visible) { const sp = Math.min(1, (st.speed || 0)); acc.cape.rotation.x = 0.12 + sp * 0.55 + Math.sin((st.t || 0) * 7) * 0.05 * (0.4 + sp); acc.cape.children.forEach((c, i) => { c.rotation.x = Math.sin((st.t || 0) * 8 + i * 0.7) * 0.12 * (0.3 + sp); }); }
     if (sayT > 0) { sayT -= dt; if (sayT <= 0 && bubble) bubble.visible = false; }
     if (nameSprite) nameSprite.visible = view.names;
     const t = st.t;
@@ -461,6 +462,16 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     const gs = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.36, 10), neon(0xffe83a)); gs.rotation.x = Math.PI / 2; gs.position.set(0, -0.25, 0.14); gs.visible = false;
     const gsCap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.05, 10), new THREE.MeshBasicMaterial({ color: 0xff8a2a })); gsCap.position.y = 0.2; gs.add(gsCap);
     arms[1].p.add(gs); acc.glowstick = gs;
+
+    // 무지개 망토 (보물찾기 진짜 보물): 등 뒤에서 펄럭여요
+    const cape = new THREE.Group();
+    const rb = [0xff4d4d, 0xff9f43, 0xffe14d, 0x5fd068, 0x4dabf7, 0x5c6bd6, 0xb36bd8];
+    rb.forEach((c, i) => {
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.72, 1, 4), new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.18 }));
+      strip.geometry.translate(0, -0.36, 0);
+      strip.position.set((i - 3) * 0.095, 0, 0); strip.rotation.y = (i - 3) * 0.05; cape.add(strip);
+    });
+    cape.position.set(0, 0.96, -0.27); cape.visible = false; body.add(cape); acc.cape = cape;
 
     const hat = new THREE.Group();
     const straw = new THREE.MeshStandardMaterial({ color: 0xe9c978, roughness: 0.95 });
