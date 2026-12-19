@@ -404,7 +404,7 @@ export function buildWorld(scene, fx) {
         g.font = 'bold 120px "Malgun Gothic",sans-serif';
         g.fillStyle = '#ffffff'; g.fillText(String(sb.me), 120, 232); g.fillText(String(sb.opp), 392, 232); g.fillStyle = '#ffe066'; g.fillText(':', 256, 224);
         g.font = 'bold 26px "Malgun Gothic",sans-serif'; g.fillStyle = sb.on ? '#7ee0a0' : '#c7d3de';
-        g.fillText(sb.msg || (sb.on ? '점수내기 진행 중' : '다가가서 E 로 점수내기 시작'), 256, 290);
+        g.fillText(sb.msg || (sb.on ? '점수내기 진행 중' : '점수내기 대기 중'), 256, 290);
         tex.needsUpdate = true;
       };
       sb.set = (me, opp, on, msg = '') => { sb.me = me; sb.opp = opp; sb.on = on; sb.msg = msg; sb.draw(); };
@@ -553,7 +553,7 @@ export function buildWorld(scene, fx) {
     l.position.set(fire.x, fy + 1.0, fire.z);
     group.add(l);
     fire.light = l;
-    const sg = sign('캠프파이어\n밤에 E로 불 피우기', { w: 2.6, h: 1.1, bg: '#4a2a14', font: 'bold 46px "Malgun Gothic",sans-serif' });
+    const sg = sign('캠프파이어', { w: 2.6, h: 0.6, bg: '#4a2a14', font: 'bold 46px "Malgun Gothic",sans-serif' });
     sg.position.set(fire.x + 3.8, fy + 1.4, fire.z + 3.4); sg.rotation.y = -0.6;
     group.add(sg);
     fire.seats = [];
@@ -798,7 +798,7 @@ export function buildWorld(scene, fx) {
     g.add(box(0.9, 0.35, 0.55, std(0x7a2f2f), 0, 0.18, 0));
     g.add(box(0.92, 0.05, 0.57, std(0xb23a3a), 0, 0.37, 0));
     for (let i = 0; i < 9; i++) { const w = cyl(0.008, 0.008, 0.45, MAT.metal, -0.3 + (i % 3) * 0.3 + rnd(-0.03, 0.03), 0.58, -0.12 + Math.floor(i / 3) * 0.12, 4); w.rotation.z = rnd(-0.2, 0.2); g.add(w); }
-    const sg = sign('스파클러\n(밤 전용) E', { w: 1.4, h: 0.62, bg: '#1a1240', fg: '#ffd166', font: 'bold 46px "Malgun Gothic",sans-serif' });
+    const sg = sign('스파클러', { w: 1.4, h: 0.4, bg: '#1a1240', fg: '#ffd166', font: 'bold 46px "Malgun Gothic",sans-serif' });
     sg.position.set(0, 1.35, 0); g.add(sg);
     placeY(g, sparklerBox.x, sparklerBox.z, 0);
     group.add(g);
