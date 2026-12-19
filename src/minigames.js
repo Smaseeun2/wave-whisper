@@ -404,16 +404,24 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         real.hint.rotation.x = -Math.PI / 2; real.hint.position.set(x, gy(x, z) + 0.05, z); root.add(real.hint);
       }
     }
-    function digReal() {
-      const px = player.pos.x, pz = player.pos.z, g0 = gy(px, pz), ang = Math.random() * Math.PI * 2;
-      const pit = new THREE.Mesh(pitGeo, pitMat); pit.rotation.x = -Math.PI / 2; pit.rotation.z = ang; pit.position.set(px, g0 + 0.03, pz); root.add(pit); real.pits.push(pit);
-      for (let k = 0; k < 7; k++) { const a2 = ang + (k - 3) * 0.38, rr = 0.55 + Math.random() * 0.22, lump = new THREE.Mesh(lumpGeo, lumpMat); lump.position.set(px + Math.cos(a2) * rr, g0 + 0.04, pz + Math.sin(a2) * rr); lump.scale.set(0.8 + Math.random() * 0.7, 0.45 + Math.random() * 0.3, 0.8 + Math.random() * 0.6); root.add(lump); real.pits.push(lump); }
-      sound.hit?.(0.35); fx.sparkle(new THREE.Vector3(px, g0 + 0.25, pz), col(0xe9d3a0), 10); vib(40);
-      if (Math.hypot(real.x - px, real.z - pz) < DIG_R) {
+    const qSprite = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+      g.font = '900 104px "Malgun Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineWidth = 12; g.strokeStyle = '#3b2a12'; g.strokeText('?', 64, 70); g.fillStyle = '#ffd54a'; g.fillText('?', 64, 70);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); sp.scale.setScalar(0.8); sp.visible = false; sp.renderOrder = 10; root.add(sp); return sp;
+    })();
+    function digReal(px, pz) {   // 묻힌 곳 근처에서 점프해 착지할 때마다 땅이 패여요
+      const g0 = gy(px, pz), ang = Math.random() * Math.PI * 2;
+      const pit = new THREE.Mesh(pitGeo, pitMat); pit.rotation.x = -Math.PI / 2; pit.rotation.z = ang; pit.position.set(px, g0 + 0.03, pz); pit.scale.setScalar(0.8); root.add(pit); real.pits.push(pit);
+      for (let k = 0; k < 5; k++) { const a2 = ang + (k - 2) * 0.5, rr = 0.5 + Math.random() * 0.2, lump = new THREE.Mesh(lumpGeo, lumpMat); lump.position.set(px + Math.cos(a2) * rr, g0 + 0.04, pz + Math.sin(a2) * rr); lump.scale.set(0.7 + Math.random() * 0.6, 0.4 + Math.random() * 0.3, 0.7 + Math.random() * 0.5); root.add(lump); real.pits.push(lump); }
+      sound.hit?.(0.4); fx.sparkle(new THREE.Vector3(px, g0 + 0.2, pz), col(0xe9d3a0), 8); vib(50);
+      real.hits = (real.hits || 0) + 1;
+      if (real.hits >= 3) {
         real.found = true; real.t = 0; real.chest = makeChest(true); real.chest.position.set(real.x, gy(real.x, real.z) + 0.03, real.z); real.chest.scale.setScalar(0.01); root.add(real.chest);
         sound.ding(); fx.sparkle(new THREE.Vector3(real.x, gy(real.x, real.z) + 0.6, real.z), col(0xfff08a), 26); vib([80, 40, 80, 40, 240]);
         toast('진짜 보물상자를 찾았어요! 가까이서 열어 보세요', 2800);
-      } else toast('여기는 아니에요… 다른 곳을 파 봐요', 1600);
+      }
     }
     function openReal() {
       real.opened = true; real.done = true; real.open = 0; real.spT = 0;
@@ -426,10 +434,16 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
       if (!real.on || real.opened) return null;
       const d = Math.hypot(real.x - px, real.z - pz);
       if (real.found) return d < 2.0 ? { score: -4, label: '보물상자 열기', enabled: true, always: true, run: openReal } : null;
-      return d < 2.4 ? { score: -4, label: '모래 파기', enabled: true, always: true, run: digReal } : null;
+      return null;   // 파기 버튼은 없고, 가까이 가면 머리 위에 ? 가 떠요 → 점프하면 땅이 패여요
     };
     api.realTick = (dt) => {
       if (!real.on) return;
+      // 묻힌 곳 근처: 머리 위에 ? 가 떠요
+      { const d = Math.hypot(real.x - player.pos.x, real.z - player.pos.z), show = !real.found && d < 2.6;
+        qSprite.visible = show; if (show) qSprite.position.set(player.pos.x, gy(player.pos.x, player.pos.z) + 1.75 + player.jumpY + Math.sin(performance.now() / 260) * 0.06, player.pos.z);
+        // 점프 착지 감지
+        if (real.wasAir && player.onGround && !real.found && d < DIG_R + 0.3) digReal(player.pos.x, player.pos.z);
+        real.wasAir = !player.onGround; }
       if (real.hint) { real.hint.visible = !real.found; real.hint.material.opacity = 0.4 + 0.25 * Math.sin(performance.now() / 250); }
       if (!real.found) { real.cool -= dt; if (real.cool <= 0 && Math.hypot(real.x - player.pos.x, real.z - player.pos.z) < 0.85) { real.cool = 2.5; if (onTrip) onTrip(); } }
       if (real.chest) {
