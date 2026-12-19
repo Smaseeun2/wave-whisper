@@ -24,12 +24,14 @@ void main(){
   gl_PointSize = aSize * uScale / max(0.1, -mv.z);
   vA = aAlpha; vC = aColor;
   gl_Position = projectionMatrix * mv;
+  if (aAlpha < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // 죽은 입자는 화면 밖으로 (모바일에서 1px 점으로 남는 것 방지)
 }`;
 const FRAG = /* glsl */`
 precision mediump float;
 uniform sampler2D uMap;
 varying float vA; varying vec3 vC;
 void main(){
+  if (vA < 0.004) discard;
   vec4 t = texture2D(uMap, gl_PointCoord);
   gl_FragColor = vec4(vC, t.a * vA);
   #include <colorspace_fragment>

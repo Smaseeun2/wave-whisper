@@ -178,6 +178,7 @@ export function createSky(scene, renderer, water) {
     dome.position.copy(camPos);
     stars.position.copy(camPos);
     starMat.opacity = THREE.MathUtils.clamp((night - 0.45) / 0.5, 0, 1);
+    stars.visible = starMat.opacity > 0.02;   // 낮에는 아예 그리지 않음 (일부 모바일 GPU 에서 투명도 0 인 점이 비쳐 보이는 문제 방지)
 
     // 조명
     const dayK = THREE.MathUtils.smoothstep(e, -0.04, 0.3);
