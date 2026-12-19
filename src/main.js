@@ -1390,6 +1390,7 @@ async function main() {
     if (player.rest?.spot?.kind === 'bench' && camTouchT <= 0) { let d = 0 - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-3 * dt)); cam.dist += (Math.min(cam.dist, 6.5) - cam.dist) * (1 - Math.exp(-3 * dt)); cam.autoYaw = 0; }
     else if (fishing.tickCam(dt)) { let d = player.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const k2 = 1 - Math.exp(-5 * dt); cam.yaw += d * k2; cam.dist += (3.3 - cam.dist) * k2; cam.autoYaw = 0; }
     else if (cam.autoYaw > 0) { cam.autoYaw -= dt; let d = 0 - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-3 * dt)); }
+    if (bb.active && bb.state.playerState === 'seat') { target.copy(avatar.root.position); target.y += 0.9; }   // 바나나보트: 내 수달(내 좌석)이 화면 가운데에 오도록
     cam.look.lerp(target, 1 - Math.exp(-10 * dt));
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     const px = cam.look.x + Math.sin(cam.yaw) * cp * cam.dist;

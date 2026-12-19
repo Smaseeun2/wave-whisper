@@ -299,3 +299,8 @@ body.fishing:not(.touch) #fish-hold { display: none; }
 #blow-hold:active { filter: brightness(1.15); }
 body.blowing.touch #actions { display: none; }
 body.blowing #prompt { display: none !important; }
+
+.bb-arrow { position: fixed; top: 50%; transform: translateY(-50%); z-index: 18; font-size: 64px; line-height: 1; color: #fff; text-shadow: 0 0 14px #ffd24a, 0 3px 10px rgba(0,0,0,.5); animation: bbblink .5s steps(2, jump-none) infinite; pointer-events: none; }
+.bb-arrow.L { left: 14px; } .bb-arrow.R { right: 14px; }
+.bb-arrow[hidden] { display: none; }
+@keyframes bbblink { 0% { opacity: 1; transform: translateY(-50%) scale(1.15); } 100% { opacity: .15; transform: translateY(-50%) scale(.9); } }

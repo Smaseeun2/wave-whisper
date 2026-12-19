@@ -78,7 +78,7 @@ wss.on('connection', (ws, req) => {
       if (R.boat && R.boat.owner !== id) return;
       if (!PHASES.has(b.ph)) return;
       R.boat = {
-        owner: id, ph: b.ph, cd: num(b.cd, 0, 10), N: num(b.N, 0, 5) | 0, cn: num(b.cn, 0, 1e6) | 0, bc: num(b.bc, 0, 1e6) | 0, st: b.st ? 1 : 0,
+        owner: id, ph: b.ph, cd: num(b.cd, 0, 10), N: num(b.N, 0, 5) | 0, cn: num(b.cn, 0, 1e6) | 0, bc: num(b.bc, 0, 1e6) | 0, st: b.st ? 1 : 0, bn: b.bn ? 1 : 0,
         B: arr(b.B, 6, -1000, 1000), M: arr(b.M, 5, -1000, 1000),
         r: (Array.isArray(b.r) ? b.r.slice(0, 5) : []).map((x) => arr(x, 4, -1, 1e6))
       };

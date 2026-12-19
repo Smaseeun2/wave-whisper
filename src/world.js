@@ -8,7 +8,7 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 export const PLACES = {
   court: { cx: 30, cz: 18, w: 16, d: 9 },       // 네트는 x = cx 에 z 방향으로 놓임
-  hut: { x: -26, z: 9 },
+  hut: { x: 20, z: 38 },
   fire: { x: -14, z: 30 },
   launcher: { x: 12, z: 7 },
   tower: { x: 56, z: 12 },

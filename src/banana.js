@@ -85,7 +85,10 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
   const seatWorld = (i, out) => { const s = seatsLocal[i < 0 ? 2 : i]; out.set(0, s.y - 0.1, s.z); banana.localToWorld(out); return out; };
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
+  // 쏠린 반대쪽 화살표가 깜빡여서 누르도록 유도해요
+  const arrows = ['L', 'R'].map((k) => { const d = document.createElement('div'); d.className = 'bb-arrow ' + k; d.textContent = k === 'L' ? '◀' : '▶'; d.hidden = true; document.body.append(d); return d; });
   function renderUI() {
+    { const need = S.ch ? (S.ch.lean < 0 ? 'R' : 'L') : null; arrows[0].hidden = need !== 'L'; arrows[1].hidden = need !== 'R'; }
     if (S.playerState === 'none') { el.hidden = true; cdEl.hidden = true; return; }
     el.hidden = false;
     const n = S.riders.length;
@@ -102,7 +105,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
     ui.ready.hidden = !inLobby; ui.leave.hidden = !inLobby;
     const mr = me();
     ui.ready.textContent = mr && mr.ready ? '↩ 준비 취소' : '✅ 준비';
-    ui.bar.hidden = S.phase !== 'run'; ui.barI.style.width = (clamp(S.t / RUN_T, 0, 1) * 100) + '%';
+    ui.bar.hidden = S.phase !== 'run'; ui.barI.style.width = (clamp(S.t / (S.end || RUN_T), 0, 1) * 100) + '%';
     let msg = '';
     if (S.phase === 'lobby') msg = n < 2 ? '친구들을 기다리는 중… 🦦' : (mr && mr.ready ? '다른 친구들의 준비를 기다려요' : '모두 타면 [준비]를 눌러요! (E)');
     else if (S.phase === 'count') msg = '곧 출발해요! 꽉 잡아요 🍌';
@@ -119,7 +122,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
 
   // ── 흐름 ──
   function board() {
-    S.role = 'owner'; S.phase = 'lobby'; S.t = 0; S.over = false; S.riders = []; S.ch = null; S.bumpI = 0; S.chalI = 0; S.started = false;
+    S.role = 'owner'; S.bonus = false; S.end = RUN_T; S.chalAt = CHAL_AT.slice(); S.phase = 'lobby'; S.t = 0; S.over = false; S.riders = []; S.ch = null; S.bumpI = 0; S.chalI = 0; S.started = false;
     S.N = 2 + Math.floor(Math.random() * 4); S.joinT = 1.1;
     for (const a of pool) a.root.visible = false;
     addRider(true);
@@ -375,6 +378,8 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
     const m = me();
     if (m && m.seat < 0) { S.joinWait -= dt; if (S.joinWait <= 0) { guestLeave('자리가 없어서 못 탔어요'); return; } }
     if (bs.bc !== S.lastBc) { S.lastBc = bs.bc; if (S.phase === 'run') bump(false); }
+    if (bs.bn && !S.bonus) { S.bonus = true; toast('보너스 타임!', 2400); }
+    if (!bs.bn && S.bonus && S.role === 'guest') S.bonus = false;
     if (bs.cn !== S.lastCn) {
       S.lastCn = bs.cn;
       if (S.phase === 'run' && m && m.state === 'seat' && !S.ch) { S.ch = { t: 4, lean: (Math.random() < 0.5 ? -1 : 1) * 0.42, taps: 0, sweat: 0 }; sound.whistle?.(); }
@@ -395,7 +400,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
       S.pubT -= dt;
       if (S.pubT <= 0) {
         S.pubT = 0.1; S.pub = true;
-        net.sendBoat({ ph: S.phase, cd: S.cd, N: S.N, cn: S.cn, bc: S.bc, st: S.started ? 1 : 0, B: [B.x, B.z, B.yaw, B.speed], M: [M.x, M.z, M.yaw, M.speed, M.roll],
+        net.sendBoat({ ph: S.phase, cd: S.cd, N: S.N, cn: S.cn, bc: S.bc, st: S.started ? 1 : 0, bn: S.bonus ? 1 : 0, B: [B.x, B.z, B.yaw, B.speed], M: [M.x, M.z, M.yaw, M.speed, M.roll],
           r: S.riders.map((r) => [r.isPlayer ? (net.myId || 0) : (r.remote || -1), r.seat, r.ready ? 1 : 0, r.state === 'seat' ? 0 : 1]) });
       }
     } else if (S.pub) { S.pub = false; net.sendBoat({ ph: 'idle' }); }
@@ -447,9 +452,13 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
       }
       // 파도에 튕김(20초 전: 구경만) / 20초 이후: 균형 도전
       if (S.started && S.bumpI < BUMP_AT.length && S.t >= BUMP_AT[S.bumpI]) { S.bumpI++; bump(false); }
-      if (S.started && S.chalI < CHAL_AT.length && S.t >= CHAL_AT[S.chalI] && !S.ch) { S.chalI++; startChallenge(); }
+      if (S.started && S.chalI < S.chalAt.length && S.t >= S.chalAt[S.chalI] && !S.ch) { S.chalI++; startChallenge(); }
       stepChallenge(dt);
-      if ((S.started && S.t >= RUN_T) || allOut()) { S.over = allOut(); S.ch = null; S.phase = 'return'; toast(S.over ? '🍌 모두 떨어져서 종료!' : '⏱️ 30초 끝! 해안으로 돌아가요', 2400); sound.whistle?.(); }
+      if (S.started && S.t >= S.end && !S.bonus && !allOut()) {   // 30초까지 아무도 안 떨어졌으면 보너스 10초
+        S.bonus = true; S.end = RUN_T + 10; S.chalAt.push(RUN_T + 3.2, RUN_T + 6.4);
+        toast('보너스 타임!', 2400); sound.cheer?.(0.6);
+      }
+      if ((S.started && S.t >= S.end) || allOut()) { S.over = allOut(); S.ch = null; S.phase = 'return'; toast(S.over ? '🍌 모두 떨어져서 종료!' : '⏱️ 끝! 해안으로 돌아가요', 2400); sound.whistle?.(); }
     } else if (S.phase === 'return') {
       motorAI(dt, 4.5, { x: mhome.x, z: mhome.z - 6 });
       if (Math.hypot(B.x - home.bx, B.z - home.bz) < 9 || Math.hypot(M.x - mhome.x, M.z - mhome.z) < 7) { S.phase = 'dock'; S.k = 0; S.from = { B: { x: B.x, z: B.z, yaw: B.yaw }, M: { x: M.x, z: M.z, yaw: M.yaw } }; }
