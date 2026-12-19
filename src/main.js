@@ -1435,6 +1435,7 @@ async function main() {
   }
   function updateCamera(dt) {
     const target = tmp.set(player.pos.x, (player.swimming ? 0.5 : heightAt(player.pos.x, player.pos.z) + player.jumpY * 0.6) + 1.1, player.pos.z);
+    if (surfing()) target.y = 1.6 + player.jumpY;   // 서핑 점프: 시야가 아래로 꺼지지 않고 수달을 따라가요
     if (!entered) cam.yaw += dt * 0.1;
     if (cam.skyTimer > 0) cam.skyTimer -= dt;
     const skyWant = (cam.skyManual || cam.skyTimer > 0) && !player.stick;
