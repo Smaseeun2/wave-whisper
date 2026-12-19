@@ -178,10 +178,10 @@ async function main() {
   const playingVb = () => vb.active || vg.on;
   const CAPE_MS = 24 * 3600 * 1000;
   const mg = createMinigames({ scene, world, fx, sound, player, isNight: () => sky.state.isNight, toast: (m, ms) => ui.toast(m, ms), giveMelon: () => giveMelon(), onSay: (t) => sayOtter(t, 3), onTrip: () => startTrip(), onCape: () => { try { localStorage.setItem('beach-cape', String(Date.now() + CAPE_MS)); } catch { /* 무시 */ } avatar.setAccessory('cape', true); } });
-  // 무지개 망토는 24시간 동안만 입어요 (끝나면 사라져요)
+  // 무지개 수영복은 24시간 동안만 입어요 (끝나면 사라져요)
   const capeLeft = () => { try { const v = localStorage.getItem('beach-cape'); if (!v) return 0; if (v === '1') { localStorage.setItem('beach-cape', String(Date.now() + CAPE_MS)); return CAPE_MS; } return Number(v) - Date.now(); } catch { return 0; } };
   if (capeLeft() > 0) avatar.setAccessory('cape', true); else { try { localStorage.removeItem('beach-cape'); } catch { /* 무시 */ } }
-  setInterval(() => { if (avatar.getAccessories().includes('cape') && capeLeft() <= 0) { avatar.setAccessory('cape', false); try { localStorage.removeItem('beach-cape'); } catch { /* 무시 */ } ui.toast('🌈 무지개 망토가 사라졌어요 (24시간이 지났어요)', 3600); } }, 15000);
+  setInterval(() => { if (avatar.getAccessories().includes('cape') && capeLeft() <= 0) { avatar.setAccessory('cape', false); try { localStorage.removeItem('beach-cape'); } catch { /* 무시 */ } ui.toast('🌈 무지개 수영복가 사라졌어요 (24시간이 지났어요)', 3600); } }, 15000);
 
   // ── 공 다루기 ──
   function pickBall(b) {

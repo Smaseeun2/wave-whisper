@@ -218,7 +218,6 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
 
   // st: { mode, speed(0~1.5), t, carry, hit(0~1), air(bool) }
   function update(dt, st) {
-    if (acc.cape && acc.cape.visible) { const sp = Math.min(1, (st.speed || 0)); acc.cape.userData.cloth.rest(st.t || 0, sp); }
     if (sayT > 0) { sayT -= dt; if (sayT <= 0 && bubble) bubble.visible = false; }
     if (nameSprite) nameSprite.visible = view.names;
     const t = st.t;
@@ -469,40 +468,21 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     const gsCap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.05, 10), new THREE.MeshBasicMaterial({ color: 0xff8a2a })); gsCap.position.y = 0.2; gs.add(gsCap);
     arms[1].p.add(gs); acc.glowstick = gs;
 
-    // 무지개 망토 (보물찾기 진짜 보물): 등 뒤에서 펄럭여요
+    // 무지개 수영복 (보물찾기 진짜 보물, 24시간): 허리 아래를 감싸는 7색 가로 줄무늬 수영복 (내부 이름은 'cape' 그대로)
     const cape = new THREE.Group();
     {
-      // 한 장의 천: 어깨에서 등을 감싸며 내려오고, 아래로 갈수록 넓어져요 (세로 무지개 줄무늬 + 위쪽 금빛 띠)
-      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const cx = cv.getContext('2d');
+      const cv = document.createElement('canvas'); cv.width = 16; cv.height = 140; const cx = cv.getContext('2d');
       const rb = ['#ff5252', '#ff9f43', '#ffe14d', '#5fd068', '#4dabf7', '#5c6bd6', '#b36bd8'];
-      rb.forEach((c, k) => { cx.fillStyle = c; cx.fillRect(k * 256 / 7, 0, 256 / 7 + 1, 128); });
-      const sh = cx.createLinearGradient(0, 0, 0, 128); sh.addColorStop(0, 'rgba(255,255,255,0.18)'); sh.addColorStop(1, 'rgba(0,0,0,0.12)'); cx.fillStyle = sh; cx.fillRect(0, 0, 256, 128);
-      cx.fillStyle = '#ffd34a'; cx.fillRect(0, 0, 256, 11);
+      rb.forEach((c, k) => { cx.fillStyle = c; cx.fillRect(0, k * 20, 16, 21); });
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-      const NX = 14, NY = 10, LEN = 0.5;
-      const geo = new THREE.PlaneGeometry(1, 1, NX, NY);
-      const base = geo.attributes.position.array.slice();
-      const uv = geo.attributes.uv.array;
-      const pos = geo.attributes.position;
-      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65, side: THREE.DoubleSide, emissive: 0x222222 });
-      const mesh = new THREE.Mesh(geo, mat); cape.add(mesh);
-      cape.userData.cloth = { geo, base, pos, uv, NX, NY, LEN };
-      const rest = (t, sp) => {   // t: 시간, sp: 속도(0..1)
-        for (let k = 0; k < pos.count; k++) {
-          const u = uv[k * 2], v = 1 - uv[k * 2 + 1];            // u 0..1 가로, v 0 어깨 → 1 아랫단
-          const w = 0.30 + 0.26 * v; let x = (u - 0.5) * 2 * w;       // 아래로 갈수록 넓어짐
-          const sm = Math.min(1, v * 2.2), sm2 = sm * sm * (3 - 2 * sm);
-          let y = -v * LEN, z = 0.02 - 0.2 * sm2 + 0.7 * x * x;     // 어깨는 몸에 닿게, 등 곡면 바깥쪽으로 띄워서 몸을 뚫지 않아요
-          z -= v * v * (0.05 + sp * 0.5); y += v * v * sp * 0.1;     // 달리면 뒤로 휘날려요 (항상 뒤쪽으로만)
-          const wave = (0.5 + 0.5 * Math.sin(t * 5.5 + v * 3.2 + x * 5)) * (0.012 + sp * 0.07) * v;
-          z -= wave; x += Math.sin(t * 4 + v * 2.4) * 0.012 * v * (0.4 + sp);
-          pos.setXYZ(k, x, y, z);
-        }
-        pos.needsUpdate = true; geo.computeVertexNormals();
-      };
-      cape.userData.cloth.rest = rest; rest(0, 0);
+      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, emissive: 0x1a1a1a });
+      // 몸통(구) 위쪽 허리선에서 아래쪽 가랑이까지의 띠
+      const suit = new THREE.Mesh(new THREE.SphereGeometry(0.34, 28, 14, 0, Math.PI * 2, 1.68, 0.86), mat);
+      suit.scale.set(1.04, 1.12, 1.18); suit.position.set(0, 0.5, 0.03); cape.add(suit);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.335, 0.012, 8, 36), new THREE.MeshStandardMaterial({ color: 0xffd34a, roughness: 0.4 }));   // 금빛 허리선
+      band.rotation.x = Math.PI / 2; band.scale.set(1.04, 1.18, 1); band.position.set(0, 0.5 + 0.38 * Math.cos(1.68), 0.03); cape.add(band);
     }
-    cape.position.set(0, 0.9, -0.2); cape.visible = false; body.add(cape); acc.cape = cape;
+    cape.visible = false; body.add(cape); acc.cape = cape;
 
     const hat = new THREE.Group();
     const straw = new THREE.MeshStandardMaterial({ color: 0xe9c978, roughness: 0.95 });
