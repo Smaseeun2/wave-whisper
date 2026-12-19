@@ -61,7 +61,7 @@ export function createBlower({ scene, world, fx, sound, avatar, player, toast, c
     for (let i = 0; i < n; i++) {   // 발등과 발가락 사이에 낀 흙 알갱이
       const m = new THREE.Mesh(geo, gm), foot = i % 2 ? 1 : -1, k = (i / 2) | 0, nn = Math.ceil(n / 2);
       const toe = nn > 1 ? k / (nn - 1) : 0.5;
-      m.scale.setScalar(0.022 + ((i * 7) % 4) * 0.006);
+      m.scale.setScalar(0.011 + ((i * 7) % 4) * 0.003);
       m.position.set(foot * 0.15 + ((i * 0.37) % 1 - 0.5) * 0.12, 0.1 + ((i * 0.53) % 1) * 0.02, 0.0 + toe * 0.22);
       m.userData = { base: m.position.clone(), prog: 0 }; avatar.root.add(m); S.grains.push(m);
     }
