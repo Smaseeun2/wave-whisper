@@ -71,7 +71,7 @@ export function createBlower({ scene, world, fx, sound, avatar, player, toast, c
   }
   function stop(done) {
     if (!S.on) return;
-    S.on = false; document.body.classList.remove('blowing');
+    S.on = false; sound.windOff?.(); document.body.classList.remove('blowing');
     avatar.setFirstPerson?.(false);
     for (const m of S.grains) m.removeFromParent(); S.grains.length = 0;
     if (S.gun) { scene.remove(S.gun); S.gun = null; }
@@ -103,9 +103,9 @@ export function createBlower({ scene, world, fx, sound, avatar, player, toast, c
     camera.updateMatrixWorld(true);
     const hp = new THREE.Vector3(0.18, -0.16, -0.38).applyMatrix4(camera.matrixWorld);
     S.gun.position.copy(hp); S.gun.lookAt(S.aim);
-    if (!S.hold) return;
+    if (!S.hold) { sound.windOff?.(); return; }
     const speed = S.aim.distanceTo(S.prevAim) / Math.max(dt, 0.001); S.prevAim.copy(S.aim);
-    S.cd -= dt; if (S.cd <= 0) { S.cd = 0.28; sound.hiss?.(); }
+    sound.windOn?.();
     S.puffT -= dt;
     if (S.puffT <= 0) { S.puffT = 0.05; fx.sandPuff?.(S.aim.clone(), 1, 0.35); }
     // 겨눈 곳 주변 알갱이는 흔들리다가, 문지르면(움직이면) 빨리 떨어져 날아가요

@@ -1,6 +1,7 @@
 // 전부 WebAudio 로 합성하는 소리: 파도(거리별 볼륨), 모래 발소리, 물 첨벙, 공, 응원, 불꽃놀이, 모닥불, 어쿠스틱 기타
 let ctx = null, master = null, noiseBuf = null, brownBuf = null;
 let muted = false;
+let blowWind = null;
 const ocean = {};
 const amb = {};
 
@@ -187,6 +188,23 @@ export const sfx = {
   whoosh() { noiseHit({ dur: 0.9, type: 'bandpass', freq: 3600, freqEnd: 500, q: 1.4, vol: 0.2, attack: 0.04 }); noiseHit({ dur: 0.5, type: 'highpass', freq: 6000, freqEnd: 2000, q: 0.5, vol: 0.09 }); tone({ freq: 180, freqEnd: 760, dur: 0.35, vol: 0.06, type: 'sawtooth' }); },
   // 낚아챘다! 줄이 팽팽해지는 소리 + 뾰롱
   hook() { noiseHit({ dur: 0.18, type: 'bandpass', freq: 2400, freqEnd: 5200, q: 3, vol: 0.12 }); tone({ freq: 520, freqEnd: 1040, dur: 0.14, vol: 0.09, type: 'square' }); tone({ freq: 1320, dur: 0.3, vol: 0.08, delay: 0.12, type: 'triangle' }); tone({ freq: 1760, dur: 0.4, vol: 0.06, delay: 0.2, type: 'sine' }); },
+  // 바람 부는 소리: 누르고 있는 동안 계속 "후우—" 하는 바람 (살짝 세기가 일렁여요)
+  windOn() {
+    if (!ctx || muted || blowWind) return;
+    const t = ctx.currentTime, s = loopSource(noiseBuf);
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.45;
+    const f2 = ctx.createBiquadFilter(); f2.type = 'lowpass'; f2.frequency.value = 2600;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.18);
+    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 3.1; lg.gain.value = 120; lfo.connect(lg).connect(f.frequency); lfo.start(t);
+    s.connect(f).connect(f2).connect(g).connect(master);
+    blowWind = { s, g, lfo };
+  },
+  windOff() {
+    if (!ctx || !blowWind) return;
+    const { s, g, lfo } = blowWind; blowWind = null; const t = ctx.currentTime;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(g.gain.value, 0.0002), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+    s.stop(t + 0.3); lfo.stop(t + 0.3);
+  },
   hiss() { noiseHit({ dur: 0.3, type: 'highpass', freq: 3000, freqEnd: 6500, q: 0.7, vol: 0.14 }); },
   // 아쉬운 소리: 뿌~ 뿌~ 뿌우~ (내려가는 세 음)
   miss() { [[392, 349], [349, 311], [294, 196]].forEach(([f, e], i) => tone({ freq: f, freqEnd: e, dur: i === 2 ? 0.7 : 0.28, vol: 0.085, type: 'triangle', delay: i * 0.3, attack: 0.03 })); },
