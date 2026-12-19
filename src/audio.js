@@ -212,6 +212,16 @@ export const sfx = {
   },
   // 보물 탐지음: 가까울수록 높고 빠르게 (c: 0~1)
   detect(c = 0) { tone({ freq: 420 + c * 900, dur: 0.09, vol: 0.05, type: 'triangle' }); },
+  // 호루라기: 높은 음이 떨리며 "삐익—"
+  whistle() {
+    if (!ctx || muted) return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(2850, t); o.frequency.linearRampToValueAtTime(3100, t + 0.5);
+    lfo.frequency.value = 36; lg.gain.value = 180; lfo.connect(lg).connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.03); g.gain.setValueAtTime(0.16, t + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.62);
+    o.connect(g).connect(master); o.start(t); lfo.start(t); o.stop(t + 0.65); lfo.stop(t + 0.65);
+    noiseHit({ dur: 0.55, type: 'bandpass', freq: 3000, q: 1.2, vol: 0.05, attack: 0.03 });
+  },
   hiss() { noiseHit({ dur: 0.3, type: 'highpass', freq: 3000, freqEnd: 6500, q: 0.7, vol: 0.14 }); },
   // 아쉬운 소리: 뿌~ 뿌~ 뿌우~ (내려가는 세 음)
   miss() { [[392, 349], [349, 311], [294, 196]].forEach(([f, e], i) => tone({ freq: f, freqEnd: e, dur: i === 2 ? 0.7 : 0.28, vol: 0.085, type: 'triangle', delay: i * 0.3, attack: 0.03 })); },

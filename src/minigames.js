@@ -32,6 +32,13 @@ export function makeMelonHalf(R = 0.5) {
 }
 
 let marks_near = () => false;
+// 시작 신호: 호루라기 + 가운데 큰 글자 ("시작!")
+function startCue(sound, text = '시작!') {
+  sound.whistle?.();
+  let el = document.getElementById('mg-go');
+  if (!el) { el = document.createElement('div'); el.id = 'mg-go'; document.body.appendChild(el); }
+  el.textContent = text; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
 export function createMinigames({ scene, world, fx, sound, player, isNight, toast, giveMelon, onSay, onTrip, onCape }) {
   const $ = (s) => document.querySelector(s);
   const el = { melon: $('#mg-melon'), hpbar: $('#mg-hpbar'), hp: $('#mg-hp'), box: $('#mg'), title: $('#mg-title'), sub: $('#mg-sub'), score: $('#mg-score'), label: $('#mg-label'), meterWrap: $('#mg-meterwrap'), zone: $('#mg-zone'), needle: $('#mg-needle'), ticks: $('#mg-ticks'), btn: $('#mg-btn'), hint: $('#mg-hint') };
@@ -180,7 +187,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
       tick(dt) {
         if (this.phase === 'count') {
           this.timer -= dt; el.score.textContent = this.timer > 0.5 ? '준비…' : '시작!';
-          if (this.timer <= 0) { this.phase = 'smash'; el.score.textContent = '⏱ 0.00'; stick.visible = true; sound.ding(); }
+          if (this.timer <= 0) { this.phase = 'smash'; el.score.textContent = '⏱ 0.00'; stick.visible = true; startCue(sound); }
         } else if (this.phase === 'smash') {
           s.t += dt; el.score.textContent = '⏱ ' + s.t.toFixed(2);
           if (s.t >= LIMIT) { cleanupFail(); return; }
@@ -226,7 +233,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
     let s = null;
     const game = {
       id: 'ring', name: '🛟 튜브 고리 던지기', st,
-      start() { s = { n: 0, total: 0, lat: 0 }; nextThrow(); },
+      start() { s = { n: 0, total: 0, lat: 0 }; nextThrow(); startCue(sound); },
       cleanup() { for (const r of rings) g.remove(r.m); rings.length = 0; if (s && s.fly) { g.remove(s.fly.m); } },
       onPress(v) {
         if (s.stage === 'angle') {
@@ -292,7 +299,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
       tick(dt) {
         if (this.phase === 'count') {
           this.timer -= dt; el.score.textContent = Math.ceil(this.timer) + '';
-          if (this.timer <= 0) { this.phase = 'run'; this.freeze = false; el.score.textContent = `⏱ 0.00 / ${LIMIT}초`; el.sub.textContent = `깃발 1 / 5 · ${LIMIT}초 안에 달려요! (Shift)`; sound.ding(); }
+          if (this.timer <= 0) { this.phase = 'run'; this.freeze = false; el.score.textContent = `⏱ 0.00 / ${LIMIT}초`; el.sub.textContent = `깃발 1 / 5 · ${LIMIT}초 안에 달려요! (Shift)`; startCue(sound); }
         } else if (this.phase === 'run') {
           s.t += dt; el.score.textContent = `⏱ ${s.t.toFixed(2)} / ${LIMIT}초`;
           if (s.t >= LIMIT) {   // 시간 초과: 실패 (기록은 저장하지 않아요)
@@ -369,7 +376,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
           if (list.every((q) => Math.hypot(q.x - x, q.z - z) > 2.6)) list.push({ x, z, found: false });
         }
         s = { t: LIMIT, list, fat: 0, pant: 0, found: 0, opened: 0, gems: 0, loot: [], beep: 0, vibT: 0 };
-        this.phase = 'play';
+        this.phase = 'play'; startCue(sound);
         el.box.hidden = true; digBtn.hidden = false;   // 안내 칸 없이 파기 버튼만
         this.paintScore();
       },
