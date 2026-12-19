@@ -340,6 +340,7 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
     if (!snack.mesh) { snack.mesh = makeShrimpStick(); snack.mesh.position.set(0, -0.16, 0.0); snack.mesh.rotation.set(0, 0, Math.PI / 2); snack.mesh.scale.setScalar(2.2); }
     if (!snack.bag) { snack.bag = makeSnackBag(); snack.bag.position.set(0, -0.1, 0.07); snack.bag.rotation.set(0, 0.2, 0.15); }
     avatar.leftPaw.add(snack.bag); snack.bag.visible = true;
+    snack.mesh.position.set(0, -0.16, 0.0); snack.mesh.rotation.set(0, 0, Math.PI / 2); snack.mesh.scale.setScalar(2.2);   // 갈매기가 물고 갔던 뒤에도 손에 다시 쥐도록 매번 초기화
     avatar.rightPaw.add(snack.mesh); snack.mesh.visible = true; sound.pickup?.();
   }
   function eatSnack() {
@@ -371,7 +372,7 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
       g.rotation.y = Math.atan2(hv2.x, hv2.z); g.rotation.x = -Math.asin(THREE.MathUtils.clamp(hv2.y, -0.8, 0.8)) * 0.8;
       flapGull(g, time * 12, 0.7); u.neck.rotation.x = 0.25;
       if (d < 0.75 && snack.held && snack.eatT <= 0) {                                      // 낚아채기!
-        const st = snack.mesh; putSnack(); inv.shrimp = Math.max(0, inv.shrimp - 1);
+        const st = snack.mesh.clone(); putSnack(); inv.shrimp = Math.max(0, inv.shrimp - 1);   // 갈매기는 복제한 과자를 물고 가요 (손의 과자는 그대로 다시 쓸 수 있게)
         const bp = u.beakPos; st.position.set(bp.x, bp.y - 0.03, bp.z - 0.06); st.rotation.set(0, Math.PI / 2, 0); st.scale.setScalar(1.0); u.body.add(st); thief.stick = st;
         thief.st = 'out'; thief.t = 0; thief.dir.set(Math.sin(g.rotation.y) * 0.6, 0.8, Math.cos(g.rotation.y) * 0.6).normalize();
         toast(`🐦 갈매기가 새우과자를 낚아채 갔어요! (남은 과자 ${inv.shrimp}개)`, 2800); sound.whoosh?.(); fx.sparkle(hv.clone(), new THREE.Color(0xffffff), 8);
