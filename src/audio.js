@@ -184,6 +184,13 @@ export const sfx = {
   // 조개가 열리는 소리 / 스파클러 지글거림
   shell() { tone({ freq: 700, freqEnd: 1400, dur: 0.12, vol: 0.06, type: 'sine' }); tone({ freq: 1180, dur: 0.5, vol: 0.05, delay: 0.1 }); tone({ freq: 1760, dur: 0.6, vol: 0.04, delay: 0.2 }); },
   sparkle(v = 1) { noiseHit({ dur: 0.05, type: 'highpass', freq: 5200 + Math.random() * 2500, q: 0.6, vol: 0.05 * v }); },
+  // 별똥별: 밝고 맑은 종소리 같은 반짝임이 위에서 아래로 흘러요
+  meteor() {
+    [2093, 2637, 3136, 3951].forEach((f, i) => tone({ freq: f, dur: 0.55, vol: 0.045, delay: i * 0.09, type: 'sine', attack: 0.005 }));
+    tone({ freq: 4200, freqEnd: 1500, dur: 0.9, vol: 0.025, type: 'triangle' });
+    noiseHit({ dur: 0.8, type: 'highpass', freq: 7000, freqEnd: 3500, q: 0.6, vol: 0.05, attack: 0.1 });
+  },
+  meteorWish() { [1047, 1319, 1568, 2093].forEach((f, i) => tone({ freq: f, dur: 0.7, vol: 0.06, delay: i * 0.12, type: 'sine' })); },
   // 슝! 서핑 대시: 바람을 가르는 소리
   whoosh() { noiseHit({ dur: 0.9, type: 'bandpass', freq: 3600, freqEnd: 500, q: 1.4, vol: 0.2, attack: 0.04 }); noiseHit({ dur: 0.5, type: 'highpass', freq: 6000, freqEnd: 2000, q: 0.5, vol: 0.09 }); tone({ freq: 180, freqEnd: 760, dur: 0.35, vol: 0.06, type: 'sawtooth' }); },
   // 낚아챘다! 줄이 팽팽해지는 소리 + 뾰롱

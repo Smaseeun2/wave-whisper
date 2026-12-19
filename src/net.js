@@ -119,7 +119,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
       r.a.root.visible = view.others !== false;
       r.a.root.position.set(r.cx, r.cy, r.cz);
       r.a.root.rotation.y = r.cr;
-      const known = ['idle', 'walk', 'run', 'jump', 'swim', 'sit', 'lie', 'cheer', 'wave', 'hit', 'fall', 'getup', 'surf'];
+      const known = ['idle', 'walk', 'run', 'jump', 'swim', 'sit', 'lie', 'cheer', 'wave', 'hit', 'fall', 'getup', 'surf', 'wish'];
       const ud = r.a.eatSlot.userData;
       const eat = r.eat ? { kind: EAT_KINDS[r.eat[0]] || 'hold', k: r.eat[1] } : null;
       ud.cup.visible = !!eat && eat.kind !== 'cola'; ud.sticks.visible = ud.cup.visible; ud.can.visible = !!eat && eat.kind === 'cola';

@@ -11,6 +11,7 @@ import { createDock, createSurfboard } from './ride.js';
 import { createBananaRide } from './banana.js';
 import { createFood } from './food.js';
 import { createExtraSeats, SWING } from './seats.js';
+import { createMeteor } from './meteor.js';
 import { createBlower } from './blower.js';
 import { createShowers } from './shower.js';
 import { randomNickname } from './names.js';
@@ -390,6 +391,11 @@ async function main() {
     player.rest = null; player.emote = kind; player.emoteT = kind === 'cheer' ? 1.7 : 1.8;
     if (kind === 'cheer') { sound.cheer(0.55); fx.confetti(new THREE.Vector3(player.pos.x, heightAt(player.pos.x, player.pos.z) + 1.8, player.pos.z), 14); }
   }
+  function makeWish() {
+    meteor.wish(); player.rest = null; player.emote = 'wish'; player.emoteT = 2.4; player.vel.set(0, 0, 0);
+    ui.toast('소원을 빌었어요', 2600);
+    fx.sparkle(new THREE.Vector3(player.pos.x, heightAt(player.pos.x, player.pos.z) + 1.4, player.pos.z), new THREE.Color(0xfff2b0), 16);
+  }
   function toggleLie() {
     if (player.swimming || player.tripT >= 0 || vb.active) return;
     if (player.rest) { player.rest = null; return; }
@@ -409,6 +415,7 @@ async function main() {
     if (mg.active && mg.freeze) return null;
     if (bb.active) return bb.cands(px, pz, night, false)[0];
     if (player.shower) return null;
+    if (meteor.wishable && !player.shellAct) return { score: -3, label: '소원 빌기', enabled: true, run: makeWish };
     if (fishing.active) return fishing.cands(px, pz, night, false)[0];
     if (vg.on) return { score: 0, label: '게임 나가기 (E)', enabled: true, run: leaveVg };
     if (vb.active) {
@@ -742,10 +749,11 @@ async function main() {
   function closeFortune() { fortuneEl.hidden = true; adOpen = false; }
   fortuneEl.querySelector('.fortune-close').addEventListener('click', closeFortune);
   // 조개: 수달처럼 배 위에 올려놓고 돌로 톡톡 깨서 속살을 먹어요 (가끔 진주가 나와요)
+  const SH_Z = -0.3;   // 조개·돌을 배 쪽으로 (얼굴에서 멀리)
   function openShell(s) {
     s.gone = true; s.mesh.visible = false;
     player.rest = null; player.emote = null; keys.clear(); stick.x = stick.y = 0;
-    const held = s.mesh.clone(true); held.visible = true; held.scale.setScalar(0.9); held.position.set(0, 0.1, 0.02); held.rotation.set(0, 0, 0);
+    const held = s.mesh.clone(true); held.visible = true; held.scale.setScalar(0.9); held.position.set(0, 0.1, SH_Z); held.rotation.set(0, 0, 0);
     const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08, 0), new THREE.MeshStandardMaterial({ color: 0x8a8d94, roughness: 0.9 }));
     avatar.holdSlot.add(held, stone);
     player.shellAct = { t: 0, n: 0, held, stone, cracked: false };
@@ -757,7 +765,7 @@ async function main() {
     player.vel.set(0, 0, 0);
     const ph = a.t * 2.6, hitNow = Math.floor(ph);
     const k = ph % 1;   // 돌을 들어 올렸다가 내려찍기
-    a.stone.position.set(0.02, 0.1 + (a.cracked ? 0.12 : Math.pow(Math.sin(Math.min(1, k) * Math.PI), 1.2) * 0.2), 0.02);
+    a.stone.position.set(0.02, 0.1 + (a.cracked ? 0.12 : Math.pow(Math.sin(Math.min(1, k) * Math.PI), 1.2) * 0.2), SH_Z + 0.02);
     if (!a.cracked && hitNow > a.n && a.n < 5) { a.n++; sound.hit?.(0.45); a.held.scale.setScalar(0.9 + (a.n % 2) * 0.06); fx.sparkle(avatar.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)), new THREE.Color(0xffffff), 2); }
     if (!a.cracked && a.n >= 5) { a.cracked = true; sound.shell?.(); fx.sparkle(avatar.root.position.clone().add(new THREE.Vector3(0, 0.7, 0)), new THREE.Color(0xfff2b0), 14); a.held.scale.set(1, 0.7, 1); }
     if (a.t > 3.6) {
@@ -1143,6 +1151,7 @@ async function main() {
   const bb = createBananaRide({ scene, fx, sound, player, avatar, toast: (t, ms) => ui.toast(t, ms), isNight: () => sky.state.isNight, startRescue, getNet: () => net });
   const fishing = createFishing({ scene, world, fx, sound, player, avatar, toast: (m, ms) => ui.toast(m, ms) });
   const showers = createShowers({ scene, world, fx, sound: null });
+  const meteor = createMeteor({ scene, camera, sound });
   const blower = createBlower({ scene, world, fx, sound, avatar, player, canvas, camera, toast: (m, ms) => ui.toast(m, ms) });
   const extraSeats = createExtraSeats({ scene, world });   // 보드워크 벤치 + 흔들그네
   // 해변 가게: 돗자리 · 콜라 · 컵라면 (src/food.js)
@@ -1594,6 +1603,7 @@ async function main() {
     if (bb.active) cam.pitch = Math.max(cam.pitch, 0.45);   // 폰에서 시야가 점점 내려가 친구들이 안 보이는 문제 방지
     wasBB = bb.active;
     updateSurfBoard(dt, time); shellActStep(dt, time);
+    meteor.update(dt, sky.state.isNight, entered && !mg.active && !pz.on);
     for (const s of [...world.photo.seats, ...(world.extraSeats ? world.extraSeats() : [])]) s.player = player.rest?.spot === s;
     world.photo.arrange(dt);
     updatePhoto(dt);
@@ -1692,7 +1702,7 @@ async function main() {
     teleport(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) player.yaw = yaw; player.vel.set(0, 0, 0); },
     enter() { audio.initAudio(); audio.resumeAudio(); enterNow(); },
     giveTube(min = 5) { tubeUntil = Date.now() + min * 60000; },
-    mg, rescue, lg, blower, bb, food, surfBoard, openRental, openShell, lightSparkler, doCapture, giveItem(id, m = 5) { if (id === 'tube') tubeUntil = Date.now() + m * 60000; else itemUntil[id] = Date.now() + m * 60000; syncItems(); }, get shellNext() { return shellNext; }, set shellNext(v) { shellNext = v; },
+    mg, rescue, lg, blower, meteor, bb, food, surfBoard, openRental, openShell, lightSparkler, doCapture, giveItem(id, m = 5) { if (id === 'tube') tubeUntil = Date.now() + m * 60000; else itemUntil[id] = Date.now() + m * 60000; syncItems(); }, get shellNext() { return shellNext; }, set shellNext(v) { shellNext = v; },
     pickStick(i = 3) { pickStick(world.sticks[i]); }, putDownStick, sandDraw, drawPt, crabPinch, mouse, computeDrawPoint, drawStep,
     pickNearestBall() { const b = world.balls[0]; pickBall(b); },
     interact() { runInteraction(); },
