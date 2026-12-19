@@ -186,8 +186,8 @@ export const sfx = {
   sparkle(v = 1) { noiseHit({ dur: 0.05, type: 'highpass', freq: 5200 + Math.random() * 2500, q: 0.6, vol: 0.05 * v }); },
   // 별똥별: 아주 작고 맑은 소리 (볼륨 5% 고정)
   meteor() {
-    tone({ freq: 2637, freqEnd: 3520, dur: 0.6, vol: 0.05, type: 'sine', attack: 0.02 });
-    tone({ freq: 3951, dur: 0.7, vol: 0.05, delay: 0.12, type: 'sine', attack: 0.02 });
+    tone({ freq: 2637, freqEnd: 3520, dur: 0.6, vol: 0.025, type: 'sine', attack: 0.02 });
+    tone({ freq: 3951, dur: 0.7, vol: 0.025, delay: 0.12, type: 'sine', attack: 0.02 });
   },
   // 슝! 서핑 대시: 바람을 가르는 소리
   whoosh() { noiseHit({ dur: 0.9, type: 'bandpass', freq: 3600, freqEnd: 500, q: 1.4, vol: 0.2, attack: 0.04 }); noiseHit({ dur: 0.5, type: 'highpass', freq: 6000, freqEnd: 2000, q: 0.5, vol: 0.09 }); tone({ freq: 180, freqEnd: 760, dur: 0.35, vol: 0.06, type: 'sawtooth' }); },

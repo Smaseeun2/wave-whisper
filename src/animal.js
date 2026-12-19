@@ -425,6 +425,23 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.014, 0.014), glass); bridge.position.set(0, 0.085, 0.325); sg.add(bridge);
     sg.visible = false; head.add(sg); acc.sunglasses = sg;
 
+    // 야광 아이템 (밤 야광 상점): 야광 글라스 · 야광팔찌 · 야광봉
+    const neon = (c) => new THREE.MeshBasicMaterial({ color: c });
+    const gg = new THREE.Group();
+    for (const s of [-1, 1]) {
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.017, 8, 20), neon(0x39ffe0)); rim.scale.set(1.15, 0.9, 1); rim.position.set(s * 0.12, 0.07, 0.335); gg.add(rim);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16), new THREE.MeshBasicMaterial({ color: 0x7affd9, transparent: true, opacity: 0.35 })); lens.scale.set(1.15, 0.9, 1); lens.position.set(s * 0.12, 0.07, 0.33); gg.add(lens);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.22), neon(0xff4fd8)); arm.position.set(s * 0.215, 0.08, 0.22); arm.rotation.y = s * -0.25; gg.add(arm);
+    }
+    { const br = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.016, 0.016), neon(0xff4fd8)); br.position.set(0, 0.085, 0.335); gg.add(br); }
+    gg.visible = false; head.add(gg); acc.glowglass = gg;
+    const bands = [], gcol = [0x7dff4f, 0xff4fd8];
+    arms.forEach((a, i) => { const b = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.016, 8, 18), neon(gcol[i])); b.rotation.x = Math.PI / 2; b.position.y = -0.17; b.visible = false; a.p.add(b); bands.push(b); });
+    acc.glowband = { get visible() { return bands[0].visible; }, set visible(v) { for (const b of bands) b.visible = v; } };
+    const gs = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.36, 10), neon(0xffe83a)); gs.rotation.x = Math.PI / 2; gs.position.set(0, -0.25, 0.14); gs.visible = false;
+    const gsCap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.05, 10), new THREE.MeshBasicMaterial({ color: 0xff8a2a })); gsCap.position.y = 0.2; gs.add(gsCap);
+    arms[1].p.add(gs); acc.glowstick = gs;
+
     const hat = new THREE.Group();
     const straw = new THREE.MeshStandardMaterial({ color: 0xe9c978, roughness: 0.95 });
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.025, 28), straw);
@@ -485,6 +502,7 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     if (!acc[name]) return;
     accWant[name] = !!on;
     for (const k in acc) acc[k].visible = !!accWant[k];
+    if (accWant.glowglass) acc.sunglasses.visible = false;
     if (accWant.helmet) acc.hat.visible = false;   // 헬멧을 쓰면 밀짚모자는 숨김
     if (accWant.vest) acc.lei.visible = false;     // 조끼를 입으면 꽃목걸이는 숨김
     updateNameY();

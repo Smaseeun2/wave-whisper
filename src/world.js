@@ -574,7 +574,7 @@ export function buildWorld(scene, fx) {
       t.rotation.x = -0.18;
       g.add(t);
     }
-    const sg = sign('불꽃놀이\n(밤 전용) E', { w: 2.0, h: 0.95, bg: '#1a1240', fg: '#ffd166', font: 'bold 50px "Malgun Gothic",sans-serif' });
+    const sg = sign('불꽃놀이', { w: 2.0, h: 0.6, bg: '#1a1240', fg: '#ffd166', font: 'bold 50px "Malgun Gothic",sans-serif' });
     sg.position.set(0, 1.9, 0.9);
     g.add(sg);
     g.position.set(launcher.x, heightAt(launcher.x, launcher.z), launcher.z);
@@ -803,6 +803,33 @@ export function buildWorld(scene, fx) {
     placeY(g, sparklerBox.x, sparklerBox.z, 0);
     group.add(g);
     circles.push({ x: sparklerBox.x, z: sparklerBox.z, r: 0.6 });
+  }
+
+  // ── 야광 상점 (밤 전용, 대여소 옆): 야광팔찌 · 야광봉 · 야광 글라스 ──
+  const glowShop = { x: hut.x + 7, z: hut.z };
+  glowShop.front = new THREE.Vector3(glowShop.x, 0, glowShop.z - 2.6);
+  {
+    const g = new THREE.Group();
+    const wood = std(0x2a2038, { roughness: 0.8 });
+    g.add(box(3.0, 1.0, 0.9, wood, 0, 0.5, 0.2));
+    g.add(box(3.2, 0.08, 1.1, std(0x120c20, { roughness: 0.6 }), 0, 1.04, 0.2));
+    for (const sx of [-1.45, 1.45]) g.add(cyl(0.05, 0.05, 2.6, wood, sx, 1.3, -0.3, 8));
+    g.add(box(3.3, 0.1, 1.4, std(0x1b1230, { roughness: 0.7 }), 0, 2.6, -0.1));
+    const cols = [0xff4fd8, 0x39ffe0, 0xffe83a, 0x7dff4f, 0x6aa8ff];
+    for (let i = 0; i < 10; i++) {   // 카운터에 놓인 야광봉들
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.4, 8), new THREE.MeshBasicMaterial({ color: cols[i % 5] }));
+      m.position.set(-1.1 + i * 0.24, 1.3, -0.05); m.rotation.z = (i % 2 ? 1 : -1) * 0.25; g.add(m);
+    }
+    for (let i = 0; i < 6; i++) {   // 처마에 걸린 네온 고리
+      const r = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.025, 8, 18), new THREE.MeshBasicMaterial({ color: cols[i % 5] }));
+      r.position.set(-1.35 + i * 0.54, 2.45, -0.78); g.add(r);
+    }
+    const sg = sign('야광 상점\n팔찌 · 야광봉 · 글라스', { w: 3.0, h: 0.9, bg: '#1a1240', fg: '#7affd9', font: 'bold 50px "Malgun Gothic",sans-serif', post: false });
+    sg.position.set(0, 2.05, -0.82); sg.rotation.y = Math.PI; g.add(sg);
+    const gl = new THREE.PointLight(0xb388ff, 9, 10, 1.6); gl.position.set(0, 2.2, -1.2); g.add(gl);
+    g.position.set(glowShop.x, heightAt(glowShop.x, glowShop.z), glowShop.z);
+    group.add(g);
+    boxes.push({ minx: glowShop.x - 1.7, maxx: glowShop.x + 1.7, minz: glowShop.z - 0.8, maxz: glowShop.z + 0.9 });
   }
 
   mark(_c0, _k0);
@@ -1153,6 +1180,6 @@ export function buildWorld(scene, fx) {
 
   return {
     group, circles, boxes, court, hut, fire, launcher, photo, balls, spawnBall, setNight, update,
-    launchRocket, rockets, nightRope, palms, crabs, castles, sticks, shells, sparklerBox
+    glowShop, launchRocket, rockets, nightRope, palms, crabs, castles, sticks, shells, sparklerBox
   };
 }

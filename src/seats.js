@@ -42,8 +42,7 @@ export function createExtraSeats({ scene, world }) {
   for (const sx of [-0.98, 0.98]) { sw.add(box(0.07, 0.07, 0.56, white, sx, 0.22, 0.02), box(0.06, 0.24, 0.06, soft, sx, 0.1, 0.22)); }
   const cushion = box(1.7, 0.07, 0.5, std(0xfff7e6, { roughness: 0.9 }), 0, 0.075, 0.03); sw.add(cushion);
   for (const sx of [-0.92, 0.92]) pivot.add(tube(V(sx * 1.0, 0, 0), V(sx, -L + 0.2, 0), 0.012, std(0xcfd3d8, { metalness: 0.6, roughness: 0.3 })));
-  const lab = sign('🪢 흔들그네\nE 로 앉아 흔들흔들', { w: 2.0, h: 0.8, bg: '#ffffff', fg: '#3a5a78', font: 'bold 44px "Malgun Gothic",sans-serif' });
-  lab.position.set(2.5, 1.5, 1.2); lab.rotation.y = Math.PI * 0.2; g.add(lab);
+  // (흔들그네 옆 안내 판넬은 없앴어요)
   scene.add(g);
   for (const sx of [-1.7, 1.7]) for (const sz of [-0.95, 0.95]) world.circles.push({ x: SWING.x + sx, z: SWING.z + sz, r: 0.25 });
   world.circles.push({ x: SWING.x + 2.5 * Math.cos(Math.PI) , z: SWING.z - 1.2, r: 0.3 });

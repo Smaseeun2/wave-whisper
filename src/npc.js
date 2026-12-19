@@ -229,7 +229,12 @@ export function createNPCs(scene, world, count = 8) {
       } else { // idle
         n.timer -= dt;
         if (inWater(n.pos)) animMode = 'swim';
-        if (n.timer <= 0) { if (isNight) { n.mode = 'idle'; n.timer = rnd(3, 8); } else chooseDay(n); }
+        if (n.timer <= 0) {
+          if (isNight) {   // 밤에도 모래사장을 어슬렁어슬렁 돌아다녀요
+            if (!n.sitAtFire && Math.random() < 0.6) { n.target = new THREE.Vector3(THREE.MathUtils.clamp(n.pos.x + rnd(-18, 18), -70, 70), 0, rnd(6, 40)); n.mode = 'walk'; n.timer = 0; }
+            else { n.mode = 'idle'; n.timer = rnd(2, 5); }
+          } else chooseDay(n);
+        }
       }
 
       // 높이

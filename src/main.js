@@ -442,6 +442,11 @@ async function main() {
       score: dh / 4.2 * 0.8,
       label: night ? '대여소는 낮에만 열어요 (06–19시)' : '대여소 구경하기', enabled: !night, run: openRental
     });
+    // 야광 상점 (밤에만)
+    if (night && world.glowShop) {
+      const gf = world.glowShop.front, dg = Math.hypot(px - gf.x, pz - gf.z);
+      if (dg < 3.6) cands.push({ score: dg / 3.6 * 0.8, label: '야광 상점 구경하기', enabled: true, run: () => openRental(GLOW_ITEMS) });
+    }
     // 불꽃놀이
     const dl = Math.hypot(px - world.launcher.x, pz - world.launcher.z);
     if (dl < 3.4 && night) cands.push({ score: dl / 3.4 * 0.8, label: night ? '🎆 불꽃 쏘기' : '불꽃놀이는 밤에 할 수 있어요', enabled: night, run: launchFirework });
@@ -636,13 +641,8 @@ async function main() {
     b.addEventListener('click', () => chooseShape(sh.id));
     fwbar.append(b);
   }
-  const fwSky = document.createElement('button');
-  fwSky.type = 'button'; fwSky.className = 'sky'; fwSky.textContent = '🌌 하늘 보기';
-  fwSky.addEventListener('click', toggleSky);
-  fwbar.append(fwSky);
   function fwSync() {
     for (const b of fwbar.querySelectorAll('button[data-id]')) b.classList.toggle('on', b.dataset.id === world.launcher.shape);
-    fwSky.classList.toggle('on', cam.skyManual);
   }
   fwSync();
   function toggleFire() {
@@ -670,6 +670,13 @@ async function main() {
     { id: 'lei', icon: '🌺', name: '꽃목걸이', desc: '하와이 기분' },
     { id: 'surf', icon: '🏄', name: '서핑보드', desc: '바다 위를 빠르게 서핑해요' }
   ];
+  // 밤 야광 상점 (대여소 옆, 밤에만): 야광팔찌 · 야광봉 · 야광 글라스
+  const GLOW_ITEMS = [
+    { id: 'glowband', icon: '💚', name: '야광팔찌', desc: '두 손목이 반짝반짝' },
+    { id: 'glowstick', icon: '🪄', name: '야광봉', desc: '손에 들고 흔들흔들' },
+    { id: 'glowglass', icon: '🥽', name: '야광 글라스', desc: '네온빛 안경' }
+  ];
+  const ALL_ITEMS = [...ITEMS, ...GLOW_ITEMS];
   const ITEMS_KEY = 'beach-items-until';
   const itemUntil = {};
   try { Object.assign(itemUntil, JSON.parse(localStorage.getItem(ITEMS_KEY) || '{}')); } catch { /* 무시 */ }
@@ -678,10 +685,10 @@ async function main() {
   const fmtLeft = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
   const rentalEl = $('#rental');
   function closeRental() { rentalEl.hidden = true; adOpen = false; }
-  function openRental() {
+  function openRental(items = ITEMS) {
     keys.clear(); stick.x = stick.y = 0; adOpen = true;
     const list = $('#rent-list'); list.textContent = '';
-    for (const it of ITEMS) {
+    for (const it of items) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'rent-item';
       const left = untilOf(it.id) - Date.now();
       b.classList.toggle('on', left > 0);
@@ -689,6 +696,7 @@ async function main() {
       b.addEventListener('click', () => { rentalEl.hidden = true; rentItem(it); });
       list.append(b);
     }
+    $('#rental h3').textContent = items === ITEMS ? '🏖️ 해수욕장 대여소' : '🌙 야광 상점';
     rentalEl.hidden = false;
     list.querySelector('button').focus();
   }
@@ -710,10 +718,11 @@ async function main() {
   const itemChips = {};
   let itemWas = {};
   function syncItems(force) {
-    for (const it of ITEMS) {
+    for (const it of ALL_ITEMS) {
       if (it.id === 'tube') continue;
       const left = untilOf(it.id) - Date.now();
       let el = itemChips[it.id];
+      if (it.id === 'glowglass') { avatar.setAccessory(it.id, left > 0); itemWas[it.id] = left > 0; continue; }   // 안경은 화면(칩)에 따로 표시하지 않아요
       if (!el) { el = itemChips[it.id] = document.createElement('div'); el.className = 'chip item'; el.hidden = true; $('#chips').append(el); }
       if (left > 0) { el.hidden = false; el.className = 'chip item ico'; el.textContent = it.icon; el.title = `${it.name} ${fmtLeft(left)}`; }
       else { el.hidden = true; if (itemWas[it.id]) ui.toast(`${it.icon} ${it.name} 대여 시간이 끝났어요`); }
@@ -743,7 +752,7 @@ async function main() {
   function closeFortune() { fortuneEl.hidden = true; adOpen = false; }
   fortuneEl.querySelector('.fortune-close').addEventListener('click', closeFortune);
   // 조개: 수달처럼 배 위에 올려놓고 돌로 톡톡 깨서 속살을 먹어요 (가끔 진주가 나와요)
-  const SH_Z = -0.12;   // 조개·돌을 배 쪽으로 (얼굴에서 멀리)
+  const SH_Z = 0.14;   // 조개·돌을 배 쪽으로 (얼굴에서 멀리)
   function openShell(s) {
     s.gone = true; s.mesh.visible = false;
     player.rest = null; player.emote = null; keys.clear(); stick.x = stick.y = 0;
@@ -1619,7 +1628,6 @@ async function main() {
     // 불꽃 모양 막대
     const nearL = isNight && Math.hypot(player.pos.x - world.launcher.x - 6, player.pos.z - world.launcher.z) < 11;
     fwbar.classList.toggle('show', nearL && entered && !adOpen);
-    if (cam.skyManual !== fwSky.classList.contains('on')) fwSync();
     // 모닥불 탁탁 / 갈매기
     if (world.fire.lit) {
       fireCrackle -= dt;

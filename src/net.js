@@ -132,7 +132,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
       r.a.setTube(r.tube);
       r.a.setMud(r.raw && r.raw.md ? 1 : 0);
       const acs = (r.raw && r.raw.ac) || [], key = acs.join(',');
-      if (r.accKey !== key) { r.accKey = key; for (const n of ['hat', 'sunglasses', 'lei', 'vest', 'helmet']) r.a.setAccessory(n, acs.includes(n)); }
+      if (r.accKey !== key) { r.accKey = key; for (const n of ['hat', 'sunglasses', 'lei', 'vest', 'helmet', 'glowband', 'glowstick', 'glowglass']) r.a.setAccessory(n, acs.includes(n)); }
       const mt = r.raw && r.raw.mt, mkey = mt ? mt.join(',') : '';
       if (r.matKey !== mkey) {
         r.matKey = mkey;
@@ -145,13 +145,13 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
   function shellProps(r, on, time) {
     if (on && !r.shellP) {
       const sh = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf7dfe4, roughness: 0.5 }));
-      sh.scale.set(1.3, 1, 1); sh.position.set(0, 0.36, -0.12);
+      sh.scale.set(1.3, 1, 1); sh.position.set(0, 0.36, 0.14);
       const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.1, 0), new THREE.MeshStandardMaterial({ color: 0x8a8d94, roughness: 0.9 }));
       r.a.root.add(sh, st); r.shellP = { sh, st };
     }
     if (r.shellP) {
       r.shellP.sh.visible = r.shellP.st.visible = on;
-      if (on) r.shellP.st.position.set(0.06, 0.5 + Math.pow(Math.sin(((time * 2.6) % 1) * Math.PI), 1.2) * 0.2, -0.12);
+      if (on) r.shellP.st.position.set(0.06, 0.5 + Math.pow(Math.sin(((time * 2.6) % 1) * Math.PI), 1.2) * 0.2, 0.14);
     }
   }
   const send = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
