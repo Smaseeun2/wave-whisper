@@ -321,6 +321,7 @@ async function main() {
     if (e.code === 'Escape' && bb.escape()) return;
     if (e.code === 'Escape' && pz.on) { cancelPhoto(); return; }
     if (mg.freeze) { if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); mg.press(); } return; }
+    if (e.code === 'KeyF' && player.rest) { toggleFP(); return; }
     if (e.code === 'KeyE' || e.code === 'Enter') { runInteraction(); return; }
     if (e.code === 'KeyC') { toggleSky(); return; }
     if (e.code === 'KeyP') { captureReq = true; return; }
@@ -352,6 +353,7 @@ async function main() {
     const end = (e) => { if (e.pointerId !== jid) return; jid = null; stick.x = stick.y = 0; knob.style.transform = ''; joy.classList.remove('active'); };
     joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
   }
+  $('#btn-fp').addEventListener('click', () => toggleFP());
   $('#btn-sit').addEventListener('click', () => { if (entered && !adOpen) toggleSit(); });
   $('#btn-lie').addEventListener('click', () => { if (entered && !adOpen) toggleLie(); });
   $('#btn-wave').addEventListener('click', () => { if (entered && !adOpen) doEmote('wave'); });
@@ -392,6 +394,13 @@ async function main() {
     if (kind === 'cheer') { sound.cheer(0.55); fx.confetti(new THREE.Vector3(player.pos.x, heightAt(player.pos.x, player.pos.z) + 1.8, player.pos.z), 14); }
   }
   // ── 수박: 수박 깨기를 끝내면 반쪽을 들고 다닐 수 있고, 먹을 수 있어요 ──
+  let fpView = null;
+  function toggleFP() {
+    if (fpView) { fpView = null; avatar.head.visible = true; $('#btn-fp').classList.remove('on'); return; }
+    if (!player.rest) return;
+    fpView = { y0: cam.yaw, p0: cam.pitch }; avatar.head.visible = false; $('#btn-fp').classList.add('on');
+    ui.toast('1인칭 시점 (드래그로 둘러보기, 다시 누르면 돌아가요)', 2200);
+  }
   let melonHeld = null;
   function giveMelon() {
     if (melonHeld) return;
@@ -475,11 +484,11 @@ async function main() {
     }
     // 불꽃놀이
     const dl = Math.hypot(px - world.launcher.x, pz - world.launcher.z);
-    if (dl < 3.4 && night) cands.push({ score: dl / 3.4 * 0.8, label: night ? '🎆 불꽃 쏘기' : '불꽃놀이는 밤에 할 수 있어요', enabled: night, run: launchFirework });
+    if (dl < 2.4 && night) cands.push({ score: dl / 2.4 * 0.8, label: night ? '🎆 불꽃 쏘기' : '불꽃놀이는 밤에 할 수 있어요', enabled: night, run: launchFirework });
     // 불꽃 모양 아이콘
     if (night) for (const ic of world.launcher.icons) {
       const di = Math.hypot(px - ic.x, pz - ic.z);
-      if (di < 1.5) cands.push({ score: di / 1.5 * 0.5, label: `${ic.label} 불꽃 고르기`, enabled: true, run: () => chooseShape(ic.id) });
+      if (di < 0.85) cands.push({ score: di / 0.85 * 0.5, label: `${ic.label} 불꽃 고르기`, enabled: true, run: () => chooseShape(ic.id) });
     }
     cands.push(...fishing.cands(px, pz, night, !!(player.carry || player.stick || player.sparkler)));
     // 샤워실 (한 칸에 한 명)
@@ -1559,6 +1568,18 @@ async function main() {
     camera.position.set(cx, cyy, cz);
     camera.lookAt(cam.look);
     blower.camFP(camera);
+    // 앉거나 누웠을 때 1인칭 시점 (수달 눈높이에서 보기, 드래그로 둘러보기)
+    const canFP = !!player.rest && (player.rest.kind === 'sit' || player.rest.kind === 'lie') && !player.shellAct;
+    if (fpView && !canFP) { fpView = false; avatar.head.visible = true; $('#btn-fp').classList.remove('on'); }
+    $('#btn-fp').hidden = !(entered && canFP);
+    if (fpView) {
+      const head = avatar.head.getWorldPosition(new THREE.Vector3()), lie = player.rest.kind === 'lie';
+      const yaw = avatar.root.rotation.y + (fpView.y0 - cam.yaw), pit = (lie ? 0.55 : 0.05) + (cam.pitch - fpView.p0);
+      const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), Math.cos(yaw) * Math.cos(pit));
+      camera.position.copy(head).add(new THREE.Vector3(Math.sin(avatar.root.rotation.y), 0.12, Math.cos(avatar.root.rotation.y)).multiplyScalar(0.18));
+      camera.position.y = Math.max(camera.position.y + (lie ? 0.25 : 0), heightAt(camera.position.x, camera.position.z) + 0.28);
+      camera.lookAt(camera.position.clone().add(dir));
+    }
     { const want = player.dashT > 0 ? 18 : 0; dashFov += (want - dashFov) * (1 - Math.exp(-8 * dt)); const f = 55 + dashFov; if (Math.abs(camera.fov - f) > 0.05) { camera.fov = f; camera.updateProjectionMatrix(); } }
   }
 
@@ -1655,7 +1676,7 @@ async function main() {
     else if (!gt.playing && guitarOn) { audio.stopGuitar(); guitarOn = false; }
     if (guitarOn) { const d = Math.hypot(player.pos.x - gt.pos.x, player.pos.z - gt.pos.z); const att = Math.exp(-Math.max(0, d - 2) / 6.5); audio.setGuitarVolume(att < 0.01 ? 0 : att, d); }
     // 불꽃 모양 막대
-    const nearL = isNight && Math.hypot(player.pos.x - world.launcher.x - 6, player.pos.z - world.launcher.z) < 11;
+    const nearL = isNight && Math.hypot(player.pos.x - world.launcher.x - 6, player.pos.z - world.launcher.z) < 7;
     fwbar.classList.toggle('show', nearL && entered && !adOpen);
     // 모닥불 탁탁 / 갈매기
     if (world.fire.lit) {

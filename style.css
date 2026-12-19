@@ -38,6 +38,10 @@ kbd { font: 700 0.75em var(--sans); padding: 1px 6px; border-radius: 5px; backgr
 
 #keyhelp { position: absolute; left: 14px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; max-width: 70vw; font-size: 0.74rem; opacity: 0.88; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); pointer-events: none; }
 /* ── 모바일 조작: 이동 조이스틱은 오른쪽, 행동 버튼은 왼쪽 ── */
+#btn-fp { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: 96px; z-index: 6; }
+#btn-fp[hidden] { display: none; }
+#btn-fp.on { background: rgba(47, 183, 201, 0.85); }
+@media (pointer: coarse) { #btn-fp { bottom: 176px; } }
 #actions { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(30px, env(safe-area-inset-bottom)); display: none; grid-template-columns: repeat(3, 56px); gap: 10px; }
 .round { position: relative; width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.75); background: rgba(10, 36, 60, 0.55); color: #fff; backdrop-filter: blur(6px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); transition: transform .08s, background .12s; }
 .round .ic { font-size: 1.45rem; line-height: 1; display: block; }

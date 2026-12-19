@@ -10,7 +10,7 @@ export const PLACES = {
   court: { cx: 30, cz: 18, w: 16, d: 9 },       // 네트는 x = cx 에 z 방향으로 놓임
   hut: { x: 20, z: 38 },
   fire: { x: -14, z: 30 },
-  launcher: { x: 12, z: 7 },
+  launcher: { x: -8, z: 8 },
   tower: { x: 56, z: 12 },
   spawn: { x: 0, z: 22 }
 };
