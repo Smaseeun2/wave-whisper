@@ -1,0 +1,10 @@
+{
+  "name": "otter-beach",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "수달 해수욕장 - 브라우저 3D 해수욕장 (멀티플레이)",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" }
+}
