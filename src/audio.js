@@ -248,11 +248,16 @@ export const sfx = {
     noiseHit({ dur: 0.04, type: 'bandpass', freq: 1800 + Math.random() * 3000, q: 1.5, vol: (0.05 + Math.random() * 0.12) * vol, attack: 0.001 });
   },
   igniteFire() { noiseHit({ dur: 0.5, type: 'bandpass', freq: 600, freqEnd: 3000, q: 0.8, vol: 0.28, attack: 0.05 }); },
+  // 갈매기: "끼-룩 끼-룩" (높은 소리가 올라갔다 뚝 떨어지는 울음을 두세 번)
   gull() {
     if (!ctx || muted) return;
-    const f = 1500 + Math.random() * 500;
-    tone({ freq: f, freqEnd: f * 0.6, dur: 0.35, vol: 0.025, type: 'triangle', attack: 0.04 });
-    tone({ freq: f * 1.05, freqEnd: f * 0.55, dur: 0.4, vol: 0.02, type: 'triangle', attack: 0.04, delay: 0.3 });
+    const f = 1700 + Math.random() * 300, n = 2 + (Math.random() < 0.5 ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const d = i * 0.34;
+      tone({ freq: f * 0.9, freqEnd: f * 1.25, dur: 0.12, vol: 0.06, type: 'sawtooth', attack: 0.02, delay: d });
+      tone({ freq: f * 1.25, freqEnd: f * 0.55, dur: 0.22, vol: 0.055, type: 'sawtooth', attack: 0.01, delay: d + 0.11 });
+      tone({ freq: f * 2.5, freqEnd: f * 1.1, dur: 0.2, vol: 0.02, type: 'triangle', attack: 0.01, delay: d + 0.11 });
+    }
   }
 };
 

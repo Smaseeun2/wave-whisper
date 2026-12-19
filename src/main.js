@@ -1457,7 +1457,7 @@ async function main() {
     if (spinT >= 0) { spinT += dt; const k = Math.min(1, spinT / 1.9); spinOff = k * k * (3 - 2 * k) * Math.PI * 4; if (k >= 1) spinT = -1; }
     avatar.root.rotation.y = player.yaw + spinOff + (player.trick && player.trick.k === 2 ? Math.min(1, player.trick.t / 0.8) * Math.PI * 2 : 0);
     if (player.boostT > 0 && (mode === 'run' || mode === 'walk')) speedN = Math.min(speedN * 0.8, 1.6);
-    avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: (!!player.carry && !vb.active) || fishing.carryPose || !!melonHeld, snack: food.snackHeld, snackEat: food.snackEating, wash: !!player.shower, shellTap: !!player.shellAct && !player.shellAct.cracked, board: surfBoard.visible && surfBoard.parent === avatar.root, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
+    avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: (!!player.carry && !vb.active) || fishing.carryPose || !!melonHeld, snack: food.snackHeld, snackEat: food.snackEating, startle: food.startled, wash: !!player.shower, shellTap: !!player.shellAct && !player.shellAct.cracked, board: surfBoard.visible && surfBoard.parent === avatar.root, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
     avatar.setTube(hasTube());
     { // 내가 하는 행동·든 물건을 다른 접속자에게 알려요
       const f = net.flags, fs = fishing.state;
