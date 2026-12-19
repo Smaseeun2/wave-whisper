@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { buildTerrain, buildWater, heightAt, SWIM_FREE, SWIM_TUBE, WORLD } from './terrain.js';
+import { buildTerrain, buildWater, heightAt, deckY, SWIM_FREE, SWIM_TUBE, WORLD } from './terrain.js';
+import { createFishing } from './fishing.js';
 import { createSky, getHour, hourIsFixed, timeMode, wantedRoom, realRoom } from './sky.js';
 import { createFX } from './fx.js';
 import { createAnimal, FUR_PALETTE, view } from './animal.js';
@@ -9,7 +10,8 @@ import { SHAPES, iconCanvas } from './shapes.js';
 import { createDock, createSurfboard } from './ride.js';
 import { createBananaRide } from './banana.js';
 import { createFood } from './food.js';
-import { createExtraSeats } from './seats.js';
+import { createExtraSeats, SWING } from './seats.js';
+import { createShowers } from './shower.js';
 import { randomNickname } from './names.js';
 import { createSandDraw } from './sanddraw.js';
 import { createNPCs, pickSpotPosition, placeSpot, allSpots } from './npc.js';
@@ -74,7 +76,7 @@ async function main() {
   avatar.setName(myName);
   $('#me b').textContent = myName;
   // 멀티플레이용: 마지막으로 그려진 동작 기억
-  const netMode = { mode: 'idle', speed: 0, tube: false, eat: null, cup: null };
+  const netMode = { mode: 'idle', speed: 0, tube: false, eat: null, cup: null, mat: null };
   { const upd = avatar.update; avatar.update = (dt, st) => { netMode.mode = st.mode || 'idle'; netMode.speed = st.speed || 0; netMode.eat = st.eat || null; upd(dt, st); }; }
   const spotKind = Math.random() < 0.5 ? 'chair' : 'towel';
   const spotPos = pickSpotPosition(world, npcs.spotPositions, { x0: -10, x1: 12, z0: 20, z1: 27 });
@@ -103,16 +105,18 @@ async function main() {
   const sound = { ...audio.sfx };
 
   // ── UI ──
+  // 이모티콘 없이 짧고 깔끔하게 보여 줘요
+  const plain = (t) => String(t).replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s{2,}/g, ' ').replace(/^[\s·\-–—]+/, '').trim();
   const ui = {
     toastEl: $('#toast'), promptEl: $('#prompt'),
     toast(msg, ms = 2600) {
-      ui.toastEl.textContent = msg; ui.toastEl.classList.add('show');
+      ui.toastEl.textContent = plain(msg); ui.toastEl.classList.add('show');
       clearTimeout(ui._t); ui._t = setTimeout(() => ui.toastEl.classList.remove('show'), ms);
     },
     prompt(label, enabled = true) {
       if (!label) { ui.promptEl.hidden = true; return; }
       ui.promptEl.hidden = false;
-      ui.promptEl.querySelector('.label').textContent = label;
+      ui.promptEl.querySelector('.label').textContent = plain(label);
       ui.promptEl.classList.toggle('disabled', !enabled);
     }
   };
@@ -234,12 +238,35 @@ async function main() {
     drawPt.x = x; drawPt.z = z; drawPt.has = true;
     drawPt.ok = Math.hypot(x - player.pos.x, z - player.pos.z) <= 2.4 && z > 0.3 && z < 50;   // 바다 가까이도 가능(파도가 지나가면 바로 지워져요)
   }
+  // 모래 그림 공유: 내가 그리는 선을 같은 서버의 친구들에게 보내고, 친구의 선도 받아서 그려요
+  const dbuf = [];
+  const flushDraw = () => { if (dbuf.length) { net.send({ t: 'd', e: 'a', p: dbuf.splice(0, 80) }); } };
+  const drawBegin = (x, z) => { sandDraw.begin(x, z); net.send({ t: 'd', e: 'b', x: +x.toFixed(2), z: +z.toFixed(2) }); };
+  const drawAdd = (x, z) => { sandDraw.add(x, z); dbuf.push(+x.toFixed(2), +z.toFixed(2)); if (dbuf.length >= 40) flushDraw(); };
+  const drawEnd = () => { sandDraw.end(); flushDraw(); net.send({ t: 'd', e: 'e' }); };
+  const drawRelease = () => { sandDraw.release(); flushDraw(); net.send({ t: 'd', e: 'r' }); };
+  const remoteDraws = new Map();
+  let drawFlushT = 0, drawReg = false;
+  function netDraw(dt, time) {
+    if (!drawReg) {
+      drawReg = true;
+      net.onDraw((id, m) => {
+        let d = remoteDraws.get(id); if (!d) { d = createSandDraw(scene); remoteDraws.set(id, d); }
+        if (m.e === 'b') d.begin(m.x, m.z);
+        else if (m.e === 'a' && m.p) for (let i = 0; i + 1 < m.p.length; i += 2) d.add(m.p[i], m.p[i + 1]);
+        else if (m.e === 'e') d.end();
+        else if (m.e === 'r') d.release();
+      });
+    }
+    drawFlushT -= dt; if (drawFlushT <= 0) { drawFlushT = 0.12; flushDraw(); }
+    for (const [id, d] of remoteDraws) { d.update(dt, time); if (!d.count && !net.remotes.has(id)) remoteDraws.delete(id); }
+  }
   function drawStep() {
     if (!mouse.down || !drawPt.has) return;
-    if (!drawPt.ok) { if (strokeOpen) { sandDraw.end(); strokeOpen = false; } return; }
-    if (!strokeOpen) { sandDraw.begin(drawPt.x, drawPt.z); strokeOpen = true; lastScratch = { x: drawPt.x, z: drawPt.z }; sound.stepSand(0.35); }
+    if (!drawPt.ok) { if (strokeOpen) { drawEnd(); strokeOpen = false; } return; }
+    if (!strokeOpen) { drawBegin(drawPt.x, drawPt.z); strokeOpen = true; lastScratch = { x: drawPt.x, z: drawPt.z }; sound.stepSand(0.35); }
     else {
-      sandDraw.add(drawPt.x, drawPt.z);
+      drawAdd(drawPt.x, drawPt.z);
       if (Math.hypot(drawPt.x - lastScratch.x, drawPt.z - lastScratch.z) > 0.45) { lastScratch = { x: drawPt.x, z: drawPt.z }; sound.stepSand(0.25); }
     }
   }
@@ -251,7 +278,7 @@ async function main() {
   }
   function putDownStick() {
     const s = player.stick; if (!s) return;
-    mouse.down = false; strokeOpen = false; sandDraw.release();
+    mouse.down = false; strokeOpen = false; drawRelease();
     const f = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
     s.mesh.scale.setScalar(1); s.mesh.quaternion.identity(); s.mesh.rotation.set(0, rnd(0, 6.28), 0);
     s.mesh.position.set(player.pos.x + f.x * 0.7, heightAt(player.pos.x + f.x * 0.7, player.pos.z + f.z * 0.7) + 0.04, player.pos.z + f.z * 0.7);
@@ -338,7 +365,7 @@ async function main() {
     if (cam.skyK > 0.5) cam.skyPitch = clamp(cam.skyPitch - dy * 0.004, 0.1, 1.45);
     else cam.pitch = clamp(cam.pitch + dy * 0.004, 0.05, 1.2);
   });
-  const pend = (e) => { ptrs.delete(e.pointerId); if (mouse.down) { mouse.down = false; sandDraw.end(); strokeOpen = false; } };
+  const pend = (e) => { ptrs.delete(e.pointerId); if (mouse.down) { mouse.down = false; drawEnd(); strokeOpen = false; } };
   canvas.addEventListener('pointerup', pend); canvas.addEventListener('pointercancel', pend);
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(cam.dist * (1 + Math.sign(e.deltaY) * 0.08), 2.8, 16); }, { passive: false });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -363,6 +390,8 @@ async function main() {
     const cands = [];
     if (mg.active && mg.freeze) return null;
     if (bb.active) return bb.cands(px, pz, night, false)[0];
+    if (player.shower) return null;
+    if (fishing.active) return fishing.cands(px, pz, night, false)[0];
     if (vg.on) return { score: 0, label: '게임 나가기 (E)', enabled: true, run: leaveVg };
     if (vb.active) {
       cands.push({ score: 0, label: '게임 종료 (E)', enabled: true, run: () => { vb.stop(); if (vb.ball) giveBackBall(vb.ball); } });
@@ -401,6 +430,10 @@ async function main() {
       const di = Math.hypot(px - ic.x, pz - ic.z);
       if (di < 1.5) cands.push({ score: di / 1.5 * 0.5, label: `${ic.label} 불꽃 고르기`, enabled: true, run: () => chooseShape(ic.id) });
     }
+    cands.push(...fishing.cands(px, pz, night, !!(player.carry || player.stick || player.sparkler)));
+    // 샤워실 (한 칸에 한 명)
+    { const n = showers.nearest(px, pz); if (n) { const busy = showerBusy().has(n.s.i); const hands = player.carry || player.stick || player.sparkler;
+        cands.push({ score: n.d / 3.2 * 0.5, label: busy ? '샤워실 사용 중' : (hands ? '손을 비우고 들어가세요' : (player.trips >= 5 ? '샤워하기 (흙 씻기)' : '샤워하기')), enabled: !busy && !hands, run: () => enterShower(n.s) }); } }
     // 모닥불
     const df = Math.hypot(px - world.fire.x, pz - world.fire.z);
     if (df < 5.0) cands.push({ score: df / 5.0 * 0.8, label: world.fire.lit ? '🔥 불 끄기' : (night ? '🔥 불 피우기' : '캠프파이어는 밤에 피울 수 있어요'), enabled: world.fire.lit || night, run: toggleFire });
@@ -886,6 +919,16 @@ async function main() {
     }
     return c;
   }
+  let shotBlob = null;
+  // 저장: 이미지 파일(PNG)로 바로 내려받기 (폰에서도 동작하도록 새 링크를 만들어 눌러요)
+  $('#shot-save').addEventListener('click', (e) => {
+    e.preventDefault();
+    if (!shotBlob) return;
+    const a = $('#shot-save'), fa = document.createElement('a');
+    fa.href = URL.createObjectURL(shotBlob); fa.download = a.download || 'otter-beach.png';
+    if ('download' in fa) { document.body.append(fa); fa.click(); setTimeout(() => { fa.remove(); URL.revokeObjectURL(fa.href); }, 5000); ui.toast('이미지로 저장했어요'); }
+    else { window.open(fa.href, '_blank'); ui.toast('이미지를 길게 눌러 저장하세요'); }
+  });
   function renderShot() {
     if (!shotSrc) return;
     shotPref.style = (styleRadios.find((r) => r.checked) || { value: 'plain' }).value;
@@ -898,7 +941,7 @@ async function main() {
       if (!blob || my !== shotBusy) return;
       const url = URL.createObjectURL(blob), a = $('#shot-save');
       if (a._url) URL.revokeObjectURL(a._url);
-      a._url = url; a.href = url;
+      a._url = url; a.href = url; shotBlob = blob;
       const d = shotDate;
       a.download = `otter-beach-${shotPref.style}-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.png`;
       $('#shot-img').src = url;
@@ -1053,6 +1096,8 @@ async function main() {
   const surfBoard = createSurfboard(); surfBoard.visible = false; scene.add(surfBoard);
   // 바나나보트: 모터보트가 끌어 주는 30초 어트랙션 (src/banana.js)
   const bb = createBananaRide({ scene, fx, sound, player, avatar, toast: (t, ms) => ui.toast(t, ms), isNight: () => sky.state.isNight, startRescue, getNet: () => net });
+  const fishing = createFishing({ scene, world, fx, sound, player, avatar, toast: (m, ms) => ui.toast(m, ms) });
+  const showers = createShowers({ scene, world, fx, sound: null });
   const extraSeats = createExtraSeats({ scene, world });   // 보드워크 벤치 + 흔들그네
   // 해변 가게: 돗자리 · 콜라 · 컵라면 (src/food.js)
   const food = createFood({ scene, world, fx, sound, player, avatar, toast: (t, ms) => ui.toast(t, ms), isNight: () => sky.state.isNight, showRewardedAd,
@@ -1106,12 +1151,12 @@ async function main() {
     if (wantsMove && (player.rest || player.emote)) { player.rest = null; if (player.emote && player.emoteT > 0.4) player.emote = null; }
 
     // 감정표현 / 공치기 / 넘어짐 중에는 못 움직임
-    const frozen = player.tripT >= 0 || !!player.rest || (player.emote && player.emoteT > 0) || adOpen || (vb.active && vb.state === 'over') || mg.freeze;
+    const frozen = !!player.shower || fishing.active || player.tripT >= 0 || !!player.rest || (player.emote && player.emoteT > 0) || adOpen || (vb.active && vb.state === 'over') || mg.freeze;
     if (player.emote) { player.emoteT -= dt; if (player.emoteT <= 0) player.emote = null; }
     if (player.hitT > 0) player.hitT -= dt;
 
     // 지형/물 상태
-    const gy = heightAt(player.pos.x, player.pos.z);
+    const gy = deckY(player.pos.x, player.pos.z) ?? heightAt(player.pos.x, player.pos.z);
     player.depth = Math.max(0, -gy);
     const wasSwim = player.swimming;
     player.swimming = player.depth > 0.95 && player.jumpY < 0.05;
@@ -1245,7 +1290,7 @@ async function main() {
     else if (playingVb()) player.yaw = lerpAngle(player.yaw, vb.side * Math.PI / 2, 1 - Math.exp(-7 * dt));
 
     // 아바타 위치/포즈
-    const ground = heightAt(player.pos.x, player.pos.z);
+    const ground = deckY(player.pos.x, player.pos.z) ?? heightAt(player.pos.x, player.pos.z);
     let y = player.swimming ? 0.02 + Math.sin(time * 1.4 + player.pos.x * 0.3) * 0.035 : ground + player.jumpY;
     let mode = 'idle', speedN = Math.min(sp / 3.4, 1.6);
     if (player.tripT >= 0) mode = player.tripT < 0.85 ? 'fall' : 'getup';
@@ -1274,13 +1319,37 @@ async function main() {
     avatar.root.position.set(player.pos.x, y, player.pos.z);
     avatar.root.rotation.y = player.yaw;
     if (player.boostT > 0 && (mode === 'run' || mode === 'walk')) speedN = Math.min(speedN * 0.8, 1.6);
-    avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: !!player.carry && !vb.active, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
+    avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: (!!player.carry && !vb.active) || fishing.carryPose, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
     avatar.setTube(hasTube());
     // 게임 중 공을 든 채 대기(서브 전)
     if (vb.active && vb.state === 'serve' && player.carry) { /* 손에 그대로 */ }
   }
 
+  // ── 샤워: 넘어지기를 5번 하면 흙투성이, 샤워실에서 5초 씻으면 깨끗해져요 ──
+  player.trips = 0;
+  const showerBusy = () => { const s = new Set(); for (const r of net.remotes.values()) if (r.raw && r.raw.sh) s.add(r.raw.sh - 1); if (player.shower) s.add(player.shower.i); return s; };
+  function enterShower(st) {
+    if (showerBusy().has(st.i)) return;
+    player.shower = { i: st.i, t: 0 }; player.rest = null; player.emote = null; keys.clear(); stick.x = stick.y = 0;
+    const p = showers.inside(st); player.pos.set(p.x, 0, p.z); player.vel.set(0, 0, 0); player.yaw = Math.PI;
+    ui.toast('샤워 중... 5초', 2400);
+  }
+  function showerStep(dt) {
+    const sh = player.shower; if (!sh) return;
+    sh.t += dt;
+    const st = showers.stalls[sh.i], p = showers.inside(st);
+    player.pos.set(p.x, 0, p.z); player.vel.set(0, 0, 0); player.yaw = Math.PI;
+    if (player.trips >= 5) avatar.setMud(Math.max(0, 1 - sh.t / 5));
+    if (sh.t >= 5) {
+      player.shower = null; player.trips = 0; avatar.setMud(0);
+      const f = showers.front(st); player.pos.set(f.x, 0, f.z); player.yaw = Math.PI;
+      ui.toast('깨끗해졌어요', 2200); sound.ding();
+    }
+  }
   function startTrip() {
+    player.trips++;
+    if (player.trips === 5) ui.toast('흙투성이가 됐어요. 샤워실에서 씻어요', 3200);
+    if (!player.shower) avatar.setMud(player.trips >= 5 ? 1 : player.trips * 0.08);
     player.tripT = 0;
     player.vel.set(Math.sin(player.yaw) * 4.2, 0, Math.cos(player.yaw) * 4.2);
     sound.trip();
@@ -1369,6 +1438,8 @@ async function main() {
 
   const net = createNet({ scene, avatar, myName, getMode: () => netMode, getRoom: wantedRoom, onRoom: (r) => { if (entered) ui.toast(r === 'night' ? '🌙 밤 서버로 옮겨 왔어요' : '☀️ 낮 서버로 옮겨 왔어요', 3200); } });
 
+  world.swingRemoteUsed = () => { for (const r of net.remotes.values()) if (r.mode === 'sit' && Math.hypot(r.cx - SWING.x, r.cz - SWING.z) < 2.5) return true; return false; };
+
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = Math.min((now - last) / 1000, 0.1);
@@ -1393,10 +1464,15 @@ async function main() {
     nightTick -= dt;
     if (nightTick <= 0) { nightTick = 0.25; world.setNight(night, isNight); }
 
+    fishing.update(dt, time);
+    showerStep(dt); showers.update(dt, time, showerBusy());
+    net.flags.sh = player.shower ? player.shower.i + 1 : 0; net.flags.md = player.trips >= 5 ? 1 : 0;
     if (entered) stepPlayer(dt, time);
     else { avatar.root.position.set(player.pos.x, heightAt(player.pos.x, player.pos.z), player.pos.z); avatar.root.rotation.y = player.yaw; avatar.update(dt, { mode: 'idle', speed: 0, t: time }); }
 
+    document.body.classList.toggle('eating', food.eating);
     netMode.tube = hasTube();
+    { const mo = food.inv.mat; netMode.mat = mo && !mo.die ? [{ S: 0, M: 1, L: 2 }[mo.kind], +mo.cx.toFixed(1), +mo.cz.toFixed(1)] : null; }
     netMode.cup = food.inv.cur ? [food.inv.cur.noodles, food.inv.cur.bf] : null;
     net.update(dt, time, entered);
 
@@ -1448,6 +1524,7 @@ async function main() {
     avatar.root.visible = cam.drawK < 0.6;
     updateShells(dt); updateSparkler(dt, time);
     sandDraw.update(dt, time);
+    netDraw(dt, time);
     // 나뭇가지: 잡고 있으면 연필처럼 포인터 위치에 끝이 닿음
     if (player.stick) {
       computeDrawPoint();
@@ -1508,7 +1585,7 @@ async function main() {
   enterBtn.disabled = false; enterBtn.focus();
 
   window.beach = {
-    net, vg, player, world, sky, vb, npcs, cam, avatar, scene, camera, spotPos, spotKind,
+    net, vg, fishing, drawBegin, drawAdd, drawEnd, drawRelease, remoteDraws, player, world, sky, vb, npcs, cam, avatar, scene, camera, spotPos, spotKind,
     teleport(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) player.yaw = yaw; player.vel.set(0, 0, 0); },
     enter() { enterBtn.click(); },
     giveTube(min = 5) { tubeUntil = Date.now() + min * 60000; },

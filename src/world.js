@@ -17,7 +17,7 @@ export const PLACES = {
 
 // 미니게임 구역: 비치체어/타올/조개/공 같은 것이 들어오지 않도록 비워 둠
 export const PHOTO = { x: -42, z: 5 };   // 포토존(하트 구조물) 중심
-export const MINI_ZONES = [{ x: 7, z: 41, r: 8 }, { x: 46, z: 36, r: 11 }, { x: -59, z: 21, r: 20 }, { x: PHOTO.x, z: PHOTO.z + 3, r: 9 }, { x: 47, z: 5, r: 9 }, { x: -27, z: 39, r: 14 }, { x: -72, z: 24, r: 6 }];
+export const MINI_ZONES = [{ x: 7, z: 41, r: 8 }, { x: 46, z: 36, r: 11 }, { x: -59, z: 21, r: 20 }, { x: PHOTO.x, z: PHOTO.z + 3, r: 9 }, { x: 47, z: 5, r: 9 }, { x: -27, z: 39, r: 14 }, { x: -72, z: 24, r: 6 }, { x: -51.5, z: 38, r: 7 }];
 export const inMiniZone = (x, z, m = 0) => MINI_ZONES.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + m);
 
 export const SPOT_COLORS = [0xff5d73, 0xffb703, 0x06d6a0, 0x118ab2, 0xc77dff, 0xff8fab, 0xf77f00, 0x4cc9f0, 0x80ed99, 0xef476f];

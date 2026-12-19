@@ -84,6 +84,15 @@ export function makeCan() {
   return g;
 }
 
+// 돗자리 모양(내 것과 다른 접속자 것이 같게)
+export function makeMatMesh(kind) {
+  const K = MAT_KINDS[kind];
+  const m = new THREE.Mesh(new THREE.BoxGeometry(K.w, 0.035, K.d), new THREE.MeshStandardMaterial({ map: matTexture(K.colors[0], K.colors[1]), roughness: 0.95 }));
+  m.material.map.repeat.set(K.w / 1.2, K.d / 1.2);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(K.w + 0.06, 0.02, K.d + 0.06), std(0xffffff, { roughness: 0.9 })); edge.position.y = -0.006; m.add(edge);
+  return m;
+}
+
 export function createFood({ scene, world, fx, sound, player, avatar, toast, isNight, showRewardedAd, sit, setLock }) {
   const root = new THREE.Group(); scene.add(root);
   const circles = world.circles;
@@ -170,10 +179,8 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
     const cx = player.pos.x + f.x * (K.d / 2 + 0.7), cz = player.pos.z + f.z * (K.d / 2 + 0.7);
     if (cz < 4 || cz > 43 || Math.abs(cx) > 84) { toast('여기에는 펼칠 수 없어요. 모래사장에서 펼쳐 주세요', 2200); return; }
     if (inMiniZone(cx, cz, 0) || (cx > SHOP.x - 4 && cx < SHOP.x + 16 && cz > SHOP.z - 6 && cz < SHOP.z + 6)) { toast('이곳은 비워 둬야 해요. 다른 자리에 펼쳐 주세요', 2200); return; }
-    const m = new THREE.Mesh(new THREE.BoxGeometry(K.w, 0.035, K.d), new THREE.MeshStandardMaterial({ map: matTexture(K.colors[0], K.colors[1]), roughness: 0.95 }));
-    m.material.map.repeat.set(K.w / 1.2, K.d / 1.2);
+    const m = makeMatMesh(kind);
     m.position.set(cx, gy(cx, cz) + 0.02, cz); m.rotation.y = 0;
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(K.w + 0.06, 0.02, K.d + 0.06), std(0xffffff, { roughness: 0.9 })); edge.position.y = -0.006; m.add(edge);
     root.add(m);
     const slots = slotsFor(kind, cx, cz, 0);
     matObj = { kind, mesh: m, slots, until: Date.now() + MAT_MS, die: 0, cx, cz };
@@ -298,8 +305,8 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
   const chipEl = { mat: null, cola: null, cup: null };
   for (const k of Object.keys(chipEl)) { const d = document.createElement('div'); d.className = 'chip item'; d.hidden = true; chips.append(d); chipEl[k] = d; }
   const panel = document.createElement('div'); panel.id = 'eatpanel'; panel.hidden = true;
-  panel.innerHTML = `<div class="ep-btns"><button type="button" class="ep-n primary">🥢 면 먹기 (E)</button><button type="button" class="ep-b primary">🥣 국물 마시기 (F)</button></div>
-    <button type="button" class="ep-x subtle">그만 먹기 (Esc)</button>`;
+  panel.innerHTML = `<div class="ep-btns"><button type="button" class="ep-n primary">면 먹기 <kbd>E</kbd></button><button type="button" class="ep-b primary">국물 <kbd>F</kbd></button></div>
+    <button type="button" class="ep-x subtle">그만 먹기</button>`;
   document.body.append(panel);
   panel.querySelector('.ep-n').addEventListener('click', () => act('noodle'));
   panel.querySelector('.ep-b').addEventListener('click', () => act('sip'));

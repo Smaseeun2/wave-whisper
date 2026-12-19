@@ -53,9 +53,9 @@ export function createExtraSeats({ scene, world }) {
   let amp = 0.06, ph = 0;
   const tmp = new THREE.Vector3();
   function update(dt, time) {
-    const used = swingSeats.some((s) => s.player || s.npc);
+    const used = swingSeats.some((s) => s.player || s.npc) || !!world.swingRemoteUsed?.();
     amp += ((used ? 0.34 : 0.05) - amp) * (1 - Math.exp(-(used ? 1.2 : 0.6) * dt));
-    ph += dt * (2 * Math.PI / 2.9);
+    ph = (Date.now() / 1000) * (2 * Math.PI / 2.9);   // 모두가 같은 시계로 흔들려서 같은 방향으로 움직여요
     pivot.rotation.x = Math.sin(ph) * amp;
     pivot.updateMatrixWorld(true);
     for (const s of swingSeats) { tmp.set(s.lx, -L + 0.04 - 0.1 + 0.07, 0.03); sw.parent.localToWorld(tmp); sw.localToWorld(tmp.set(s.lx, 0.04 + 0.07 - 0.1, 0.03)); s.x = tmp.x; s.y = tmp.y; s.z = tmp.z; }

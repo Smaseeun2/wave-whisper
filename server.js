@@ -30,6 +30,7 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
 // 서버(방)는 두 개: 낮 서버 / 밤 서버. 각 방은 접속자·보트·배구·캠프파이어 상태를 따로 가져요.
 const mkRoom = () => ({ players: new Map(), nextId: 1, vball: null, boat: null, fire: { lit: false, n: 0 } });
 const rooms = { day: mkRoom(), night: mkRoom() };
+const ACC = new Set(['hat', 'sunglasses', 'lei', 'vest', 'helmet']);
 const VST = new Set(['serve', 'rally', 'over']);
 const PHASES = new Set(['lobby', 'count', 'run', 'return', 'dock']);
 const arr = (a, n, lo, hi) => (Array.isArray(a) ? a.slice(0, n).map((v) => num(v, lo, hi)) : []);
@@ -61,6 +62,15 @@ wss.on('connection', (ws, req) => {
       for (const c of wss.clients) if (c.room === R && c.id === R.vball.owner && c.readyState === 1) c.send(JSON.stringify({ t: 'vh', from: id }));
       return;
     }
+    if (m && m.t === 'd') {   // 모래 그림: 같은 서버의 다른 접속자에게 그대로 전달
+      const out = { t: 'd', id, e: String(m.e).slice(0, 1) };
+      if (m.e === 'b') { out.x = num(m.x, -200, 200); out.z = num(m.z, -200, 200); }
+      else if (m.e === 'a' && Array.isArray(m.p)) out.p = m.p.slice(0, 80).map((v) => num(v, -200, 200));
+      else if (m.e !== 'e' && m.e !== 'r') return;
+      const msg = JSON.stringify(out);
+      for (const c of wss.clients) if (c.room === R && c.id !== id && c.readyState === 1) c.send(msg);
+      return;
+    }
     if (m && m.t === 'f') { const lit = !!m.lit; if (lit !== R.fire.lit) R.fire = { lit, n: R.fire.n + 1 }; return; }
     if (m && m.t === 'b') {   // 바나나보트 상태
       const b = m.b;
@@ -86,7 +96,10 @@ wss.on('connection', (ws, req) => {
       tb: m.tb ? 1 : 0,
       e: Array.isArray(m.e) ? [num(m.e[0], 0, 3) | 0, num(m.e[1], 0, 1)] : 0,
       c: Array.isArray(m.c) ? [num(m.c[0], 0, 6) | 0, num(m.c[1], 0, 1)] : 0,
-      bj: m.bj ? 1 : 0, br: m.br ? 1 : 0, bo: m.bo ? 1 : 0
+      bj: m.bj ? 1 : 0, br: m.br ? 1 : 0, bo: m.bo ? 1 : 0,
+      md: m.md ? 1 : 0, sh: num(m.sh, 0, 3) | 0,
+      ac: Array.isArray(m.ac) ? m.ac.filter((x) => ACC.has(x)).slice(0, 6) : [],
+      mt: Array.isArray(m.mt) ? [num(m.mt[0], 0, 2) | 0, num(m.mt[1], -200, 200), num(m.mt[2], -200, 200)] : 0
     });
   });
   const gone = () => { players.delete(id); if (R.boat && R.boat.owner === id) R.boat = null; if (R.vball && R.vball.owner === id) R.vball = null; };

@@ -256,3 +256,17 @@ kbd { font: 700 0.75em var(--sans); padding: 1px 6px; border-radius: 5px; backgr
 .room-pick .seg input:checked + span { background: #2fb7c9; border-color: #fff; color: #05303a; }
 .rp-note { margin: 8px 0 0; }
 #chip-online i { font-style: normal; }
+
+/* ── 모바일: 안내 글자는 작게, 화면 가운데를 가리지 않게 ── */
+.touch #toast { top: 58px; font-size: .74rem; padding: 6px 12px; max-width: 78vw; background: rgba(10, 36, 60, 0.78); border-width: 0; }
+.touch #prompt { bottom: 188px; font-size: .78rem; padding: 7px 14px; gap: 6px; border-width: 1px; max-width: 70vw; }
+.touch #prompt .label { line-height: 1.25; }
+.touch #gamebox { top: 84px; transform-origin: top left; scale: .82; }
+.touch #eatpanel { left: max(14px, env(safe-area-inset-left)); right: auto; transform: none; bottom: max(30px, env(safe-area-inset-bottom)); width: auto; padding: 6px; border-radius: 14px; background: rgba(10, 36, 60, 0.7); backdrop-filter: blur(6px); }
+.touch #eatpanel .ep-btns { flex-direction: column; margin: 0 0 4px; gap: 6px; }
+.touch #eatpanel button { font-size: .8rem; padding: 9px 16px; min-width: 104px; }
+.touch #eatpanel kbd { display: none; }
+.touch #eatpanel .ep-x { width: 100%; font-size: .72rem; padding: 6px; }
+body.eating.touch #actions { display: none; }
+.touch #bb { bottom: 190px; width: min(300px, 84vw); font-size: .85em; }
+.touch .chip { font-size: .74rem; padding: 4px 10px; }

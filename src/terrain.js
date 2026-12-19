@@ -10,6 +10,12 @@ export function heightAt(x, z) {
   const d = -z;
   return -(0.05 * d + 0.0012 * d * d);
 }
+// 낚시 부두: 바위 쪽 끝(동쪽)에서 바다로 뻗은 나무 데크. 데크 위에서는 물에 잠기지 않고 걸어요.
+export const PIER = { x0: 59.3, x1: 61.7, z0: -13.5, z1: 6 };
+export function deckY(x, z) {
+  if (x < PIER.x0 || x > PIER.x1 || z < PIER.z0 || z > PIER.z1) return null;
+  return Math.max(heightAt(x, z) + 0.02, Math.min(0.5, (6 - z) * 0.1));
+}
 export const depthAt = (x, z) => Math.max(0, -heightAt(x, z));
 // 수영 가능 거리(해안선에서 d 미터)
 export const SWIM_FREE = 18;   // 튜브 없이 갈 수 있는 한계 (흰 부표 줄)

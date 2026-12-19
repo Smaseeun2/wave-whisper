@@ -474,11 +474,31 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     if (accWant.helmet) acc.hat.visible = false;   // 헬멧을 쓰면 밀짚모자는 숨김
     if (accWant.vest) acc.lei.visible = false;     // 조끼를 입으면 꽃목걸이는 숨김
   }
+  // ── 흙투성이 (자주 넘어지면 더러워지고 샤워하면 깨끗해져요) ──
+  const baseFur = new THREE.Color(fur), baseBelly = new THREE.Color(belly), MUD = new THREE.Color(0x4a2f1a);
+  let mud = 0;
+  const mudG = new THREE.Group(); mudG.visible = false; body.add(mudG);
+  {
+    const mm = new THREE.MeshStandardMaterial({ color: 0x3b2412, roughness: 1 });
+    for (let i = 0; i < 16; i++) {
+      const a = i * 2.4, y = 0.22 + ((i * 37) % 10) / 10 * 0.6, r = Math.sqrt(Math.max(0.01, 0.34 * 0.34 - (y - 0.5) * (y - 0.5))) * 1.0;
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.06 + (i % 3) * 0.025, 8, 6), mm);
+      b.scale.set(1, 0.45, 1); b.position.set(Math.sin(a) * r * 0.97, y, Math.cos(a) * r * 0.92); b.lookAt(b.position.x * 2, y, b.position.z * 2); mudG.add(b);
+    }
+  }
+  function applyMud() {
+    mFur.color.copy(baseFur).lerp(MUD, mud * 0.8);
+    mDark.color.copy(baseFur).multiplyScalar(0.62).lerp(MUD, mud * 0.7);
+    mBelly.color.copy(baseBelly).lerp(MUD, mud * 0.75);
+    mMuz.color.copy(baseBelly).lerp(MUD, mud * 0.75);
+    mudG.visible = mud > 0.04; mudG.scale.setScalar(0.4 + mud * 0.6);
+  }
+  function setMud(v) { v = Math.max(0, Math.min(1, v)); if (Math.abs(v - mud) < 0.004) return; mud = v; applyMud(); }
+  const getAccessories = () => Object.keys(accWant).filter((k) => accWant[k]);
   function setTube(v) { tube.visible = v; }
   function setFur(hex) {
-    mFur.color.set(hex);
-    mDark.color.set(hex).multiplyScalar(0.62);
+    baseFur.set(hex); applyMud();
   }
 
-  return { root, rig, update, setTube, setBlush, setName, setAccessory, setFur, holdSlot, eatSlot, tube, head, body, shadowMesh, get fur() { return mFur.color; } };
+  return { root, rig, update, setMud, get mud() { return mud; }, getAccessories, setTube, setBlush, setName, setAccessory, setFur, holdSlot, eatSlot, tube, head, body, shadowMesh, get fur() { return mFur.color; } };
 }

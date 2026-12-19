@@ -363,9 +363,14 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
       return;
     }
     S.phase = bs.ph; S.cd = bs.cd; S.N = bs.N; S.started = !!bs.st;
-    const k = 1 - Math.exp(-14 * dt);
-    B.x += (bs.B[0] - B.x) * k; B.z += (bs.B[1] - B.z) * k; B.yaw = lerpAngle(B.yaw, bs.B[2], k); B.speed = bs.B[3];
-    M.x += (bs.M[0] - M.x) * k; M.z += (bs.M[1] - M.z) * k; M.yaw = lerpAngle(M.yaw, bs.M[2], k); M.speed = bs.M[3]; M.roll += ((bs.M[4] || 0) - M.roll) * k;
+    // 10Hz 로 받는 위치를 속도·방향으로 이어 가며(추측 항법) 따라가면 빠른 보트도 뒤처지지 않아요
+    if (S.gSnap !== bs) { S.gSnap = bs; S.gAge = 0; }
+    S.gAge = Math.min(S.gAge + dt, 0.3);
+    const k = 1 - Math.exp(-16 * dt);
+    const bx = bs.B[0] + Math.sin(bs.B[2]) * bs.B[3] * S.gAge, bz = bs.B[1] + Math.cos(bs.B[2]) * bs.B[3] * S.gAge;
+    const mx = bs.M[0] + Math.sin(bs.M[2]) * bs.M[3] * S.gAge, mz = bs.M[1] + Math.cos(bs.M[2]) * bs.M[3] * S.gAge;
+    B.x += (bx - B.x) * k; B.z += (bz - B.z) * k; B.yaw = lerpAngle(B.yaw, bs.B[2], k); B.speed = bs.B[3];
+    M.x += (mx - M.x) * k; M.z += (mz - M.z) * k; M.yaw = lerpAngle(M.yaw, bs.M[2], k); M.speed = bs.M[3]; M.roll += ((bs.M[4] || 0) - M.roll) * k;
     syncGuestRiders(bs, net);
     const m = me();
     if (m && m.seat < 0) { S.joinWait -= dt; if (S.joinWait <= 0) { guestLeave('자리가 없어서 못 탔어요'); return; } }
