@@ -409,7 +409,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
       g.font = '900 104px "Malgun Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.lineWidth = 12; g.strokeStyle = '#3b2a12'; g.strokeText('?', 64, 70); g.fillStyle = '#ffd54a'; g.fillText('?', 64, 70);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); sp.scale.setScalar(0.8); sp.visible = false; sp.renderOrder = 10; root.add(sp); return sp;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); sp.scale.setScalar(0.42); sp.visible = false; sp.renderOrder = 10; root.add(sp); return sp;
     })();
     function digReal(px, pz) {   // 묻힌 곳 근처에서 점프해 착지할 때마다 땅이 패여요
       const g0 = gy(px, pz), ang = Math.random() * Math.PI * 2;
@@ -440,7 +440,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
       if (!real.on) return;
       // 묻힌 곳 근처: 머리 위에 ? 가 떠요
       { const d = Math.hypot(real.x - player.pos.x, real.z - player.pos.z), show = !real.found && d < 2.6;
-        qSprite.visible = show; if (show) qSprite.position.set(player.pos.x, gy(player.pos.x, player.pos.z) + 1.75 + player.jumpY + Math.sin(performance.now() / 260) * 0.06, player.pos.z);
+        qSprite.visible = show; if (show) qSprite.position.set(player.pos.x, gy(player.pos.x, player.pos.z) + 1.6 + player.jumpY + Math.sin(performance.now() / 260) * 0.06, player.pos.z);
         // 점프 착지 감지
         if (real.wasAir && player.onGround && !real.found && d < DIG_R + 0.3) digReal(player.pos.x, player.pos.z);
         real.wasAir = !player.onGround; }
