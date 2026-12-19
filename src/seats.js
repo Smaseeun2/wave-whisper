@@ -20,6 +20,7 @@ export function createExtraSeats({ scene, world }) {
   // ── 보드워크 벤치: 등받이가 육지 쪽이라 바다를 보고 앉아요 (한 벤치에 2마리) ──
   const by = heightAt(0, 47) + 0.12 + 0.49 - 0.1;
   for (let bx = -76; bx <= 76; bx += 19) {
+    if (bx === -57) continue;   // 샤워실 옆 벤치 없음
     for (const dx of [-0.5, 0.5]) seats.push({ kind: 'pbench', x: bx + dx, z: 47.5, y: by, yaw: Math.PI, ax: bx + dx, az: 46.4, npc: null, dead: false });
   }
 

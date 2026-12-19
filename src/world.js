@@ -928,6 +928,7 @@ export function buildWorld(scene, fx) {
     }
     // 보드워크 위 벤치 + 쓰레기통 + 아이스크림 수레
     for (let bx = -76; bx <= 76; bx += 19) {
+      if (bx === -57) continue;   // 샤워실 옆 벤치는 없앴어요
       const bn = new THREE.Group();
       bn.add(box(1.8, 0.08, 0.5, MAT.wood, 0, 0.45, 0), box(1.8, 0.45, 0.07, MAT.wood, 0, 0.8, 0.22), box(0.08, 0.45, 0.5, MAT.metal, -0.8, 0.22, 0), box(0.08, 0.45, 0.5, MAT.metal, 0.8, 0.22, 0));
       bn.position.set(bx, heightAt(0, 47) + 0.12, 47.6); bn.rotation.y = 0; group.add(bn);

@@ -4,7 +4,7 @@ import { createFishing } from './fishing.js';
 import { createSky, getHour, hourIsFixed, timeMode, wantedRoom, realRoom } from './sky.js';
 import { createFX } from './fx.js';
 import { createAnimal, FUR_PALETTE, view } from './animal.js';
-import { createMinigames } from './minigames.js';
+import { createMinigames, makeMelonHalf } from './minigames.js';
 import { buildWorld, createBeachBall, SPOT_COLORS } from './world.js';
 import { SHAPES, iconCanvas } from './shapes.js';
 import { createDock, createSurfboard } from './ride.js';
@@ -176,7 +176,7 @@ async function main() {
   // 친구가 연 배구에 '같이 하기'로 참여 중인지
   const vg = { on: false, hitCd: 0 };
   const playingVb = () => vb.active || vg.on;
-  const mg = createMinigames({ scene, world, fx, sound, player, isNight: () => sky.state.isNight, toast: (m, ms) => ui.toast(m, ms) });
+  const mg = createMinigames({ scene, world, fx, sound, player, isNight: () => sky.state.isNight, toast: (m, ms) => ui.toast(m, ms), giveMelon: () => giveMelon() });
 
   // ── 공 다루기 ──
   function pickBall(b) {
@@ -391,6 +391,31 @@ async function main() {
     player.rest = null; player.emote = kind; player.emoteT = kind === 'cheer' ? 1.7 : 1.8;
     if (kind === 'cheer') { sound.cheer(0.55); fx.confetti(new THREE.Vector3(player.pos.x, heightAt(player.pos.x, player.pos.z) + 1.8, player.pos.z), 14); }
   }
+  // ── 수박: 수박 깨기를 끝내면 반쪽을 들고 다닐 수 있고, 먹을 수 있어요 ──
+  let melonHeld = null;
+  function giveMelon() {
+    if (melonHeld) return;
+    const m = makeMelonHalf(0.5); m.scale.setScalar(0.42); m.position.set(0, 0.04, 0.02);
+    avatar.holdSlot.add(m);
+    melonHeld = { mesh: m, bites: 5, eatT: 0 };
+    ui.toast('수박 반쪽을 얻었어요! 들고 다니거나 먹을 수 있어요', 3000);
+  }
+  function eatMelon() {
+    if (!melonHeld || melonHeld.eatT > 0) return;
+    melonHeld.eatT = 0.9; sound.pickup?.();
+  }
+  function melonStep(dt, time) {
+    const h = melonHeld; if (!h) return;
+    if (h.eatT > 0) {
+      h.eatT -= dt;
+      h.mesh.position.y = 0.04 + Math.sin(time * 18) * 0.012;
+      if (h.eatT <= 0) {
+        h.bites--; fx.sparkle(avatar.root.position.clone().add(new THREE.Vector3(0, 0.9, 0)), new THREE.Color(0xff4d6d), 4); sound.hit?.(0.25);
+        if (h.bites <= 0) { avatar.holdSlot.remove(h.mesh); melonHeld = null; ui.toast('냠냠! 수박을 다 먹었어요', 2400); }
+        else { const k = h.bites / 5; h.mesh.scale.set(0.42 * (0.35 + 0.65 * k), 0.42, 0.42 * (0.35 + 0.65 * k)); }
+      }
+    }
+  }
   function toggleLie() {
     if (player.swimming || player.tripT >= 0 || vb.active) return;
     if (player.rest) { player.rest = null; return; }
@@ -442,6 +467,7 @@ async function main() {
       score: dh / 4.2 * 0.8,
       label: night ? '대여소는 낮에만 열어요 (06–19시)' : '대여소 구경하기', enabled: !night, run: openRental
     });
+    if (melonHeld) cands.push({ score: -0.5, label: melonHeld.eatT > 0 ? '냠냠…' : '수박 먹기', enabled: melonHeld.eatT <= 0, run: eatMelon });
     // 야광 상점 (밤에만)
     if (night && world.glowShop) {
       const gf = world.glowShop.front, dg = Math.hypot(px - gf.x, pz - gf.z);
@@ -752,29 +778,32 @@ async function main() {
   function closeFortune() { fortuneEl.hidden = true; adOpen = false; }
   fortuneEl.querySelector('.fortune-close').addEventListener('click', closeFortune);
   // 조개: 수달처럼 배 위에 올려놓고 돌로 톡톡 깨서 속살을 먹어요 (가끔 진주가 나와요)
-  const SH_Z = 0.14;   // 조개·돌을 배 쪽으로 (얼굴에서 멀리)
+  const SH_Z = 0.02;   // 조개·돌을 배 쪽으로 (얼굴에서 멀리)
   function openShell(s) {
     s.gone = true; s.mesh.visible = false;
     player.rest = null; player.emote = null; keys.clear(); stick.x = stick.y = 0;
-    const held = s.mesh.clone(true); held.visible = true; held.scale.setScalar(0.9); held.position.set(0, 0.36, SH_Z); held.scale.setScalar(1.3); held.rotation.set(0, 0, 0);
+    const held = s.mesh.clone(true); held.visible = true; held.scale.setScalar(0.9); held.position.set(0, 0.5, SH_Z); held.scale.setScalar(1.0); held.rotation.set(0, 0, 0);
     const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.1, 0), new THREE.MeshStandardMaterial({ color: 0x8a8d94, roughness: 0.9 }));
     avatar.root.add(held, stone);
     player.shellAct = { t: 0, n: 0, held, stone, cracked: false };
-    sound.pickup?.(); ui.toast('조개를 배 위에 올리고 돌로 톡톡!', 2200);
+    sound.pickup?.();
   }
+  let sayTimer = 0;
+  function sayOtter(t, d = 3) { avatar.say(t, d); net.flags.sy = t; sayTimer = d + 0.3; }
   function shellActStep(dt, time) {
+    if (sayTimer > 0) { sayTimer -= dt; if (sayTimer <= 0) net.flags.sy = ''; }
     const a = player.shellAct; if (!a) return;
     a.t += dt;
     player.vel.set(0, 0, 0);
     const ph = a.t * 2.6, hitNow = Math.floor(ph);
     const k = ph % 1;   // 돌을 들어 올렸다가 내려찍기
-    a.stone.position.set(0.06, 0.5 + (a.cracked ? 0.12 : Math.pow(Math.sin(Math.min(1, k) * Math.PI), 1.2) * 0.2), SH_Z);
-    if (!a.cracked && hitNow > a.n && a.n < 5) { a.n++; sound.hit?.(0.45); a.held.scale.setScalar(1.3 + (a.n % 2) * 0.08); fx.sparkle(avatar.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)), new THREE.Color(0xffffff), 2); }
-    if (!a.cracked && a.n >= 5) { a.cracked = true; sound.shell?.(); fx.sparkle(avatar.root.position.clone().add(new THREE.Vector3(0, 0.7, 0)), new THREE.Color(0xfff2b0), 14); a.held.scale.set(1.4, 0.9, 1.4); }
+    a.stone.position.set(0.06, 0.66 + (a.cracked ? 0.12 : Math.pow(Math.sin(Math.min(1, k) * Math.PI), 1.2) * 0.2), SH_Z);
+    if (!a.cracked && hitNow > a.n && a.n < 5) { a.n++; sound.hit?.(0.45); a.held.scale.setScalar(1.0 + (a.n % 2) * 0.06); fx.sparkle(avatar.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)), new THREE.Color(0xffffff), 2); }
+    if (!a.cracked && a.n >= 5) { a.cracked = true; sound.shell?.(); fx.sparkle(avatar.root.position.clone().add(new THREE.Vector3(0, 0.7, 0)), new THREE.Color(0xfff2b0), 14); a.held.scale.set(1.1, 0.7, 1.1); }
     if (a.t > 3.6) {
       avatar.root.remove(a.held, a.stone); player.shellAct = null;
-      if (Math.random() < 0.12) { ui.toast('냠냠! 어? 진주가 나왔어요!', 3000); fx.confetti(new THREE.Vector3(player.pos.x, 1.6, player.pos.z), 24); sound.cheer?.(0.4); }
-      else ui.toast(pick(['냠냠! 조개가 쫄깃해요', '냠냠! 바다 맛이 나요', '냠냠! 오늘의 간식 성공']), 2400);
+      if (Math.random() < 0.12) { sayOtter('어? 진주가 나왔어요!'); fx.confetti(new THREE.Vector3(player.pos.x, 1.6, player.pos.z), 24); sound.cheer?.(0.4); }
+      else sayOtter(pick(['냠냠! 조개가 쫄깃해요', '냠냠! 바다 맛이 나요', '냠냠! 오늘의 간식 성공']));
     }
   }
   let shellGlint = 0;
@@ -1402,7 +1431,7 @@ async function main() {
     avatar.root.position.set(player.pos.x, y + (blower.active ? blower.lift : 0), player.pos.z);
     avatar.root.rotation.y = player.yaw + (player.trick && player.trick.k === 2 ? Math.min(1, player.trick.t / 0.8) * Math.PI * 2 : 0);
     if (player.boostT > 0 && (mode === 'run' || mode === 'walk')) speedN = Math.min(speedN * 0.8, 1.6);
-    avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: (!!player.carry && !vb.active) || fishing.carryPose, wash: !!player.shower, shellTap: !!player.shellAct && !player.shellAct.cracked, board: surfBoard.visible && surfBoard.parent === avatar.root, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
+    avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: (!!player.carry && !vb.active) || fishing.carryPose || !!melonHeld, wash: !!player.shower, shellTap: !!player.shellAct && !player.shellAct.cracked, board: surfBoard.visible && surfBoard.parent === avatar.root, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
     avatar.setTube(hasTube());
     // 게임 중 공을 든 채 대기(서브 전)
     if (vb.active && vb.state === 'serve' && player.carry) { /* 손에 그대로 */ }
@@ -1606,7 +1635,7 @@ async function main() {
     }
     if (bb.active) cam.pitch = Math.max(cam.pitch, 0.45);   // 폰에서 시야가 점점 내려가 친구들이 안 보이는 문제 방지
     wasBB = bb.active;
-    updateSurfBoard(dt, time); shellActStep(dt, time); net.flags.sc = player.shellAct && !player.shellAct.cracked ? 1 : 0;
+    updateSurfBoard(dt, time); shellActStep(dt, time); melonStep(dt, time); net.flags.sc = player.shellAct && !player.shellAct.cracked ? 1 : 0;
     meteor.update(dt, sky.state.isNight, entered && !net.online);
     for (const s of [...world.photo.seats, ...(world.extraSeats ? world.extraSeats() : [])]) s.player = player.rest?.spot === s;
     world.photo.arrange(dt);

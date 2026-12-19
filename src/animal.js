@@ -218,6 +218,7 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
 
   // st: { mode, speed(0~1.5), t, carry, hit(0~1), air(bool) }
   function update(dt, st) {
+    if (sayT > 0) { sayT -= dt; if (sayT <= 0 && bubble) bubble.visible = false; }
     if (nameSprite) nameSprite.visible = view.names;
     const t = st.t;
     const speed = st.speed || 0;
@@ -412,6 +413,25 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     head.add(nameSprite);
     updateNameY();
   }
+  // 수달이 말하는 말풍선 (머리 위)
+  let bubble = null, sayT = 0;
+  function say(text, dur = 3) {
+    if (bubble) { head.remove(bubble); bubble.material.map.dispose(); bubble.material.dispose(); bubble = null; }
+    if (!text) { sayT = 0; return; }
+    const c = document.createElement('canvas'); c.width = 640; c.height = 180;
+    const g = c.getContext('2d');
+    g.font = 'bold 46px "Malgun Gothic","Apple SD Gothic Neo",sans-serif';
+    const w = Math.min(620, g.measureText(text).width + 70);
+    g.fillStyle = '#ffffff'; g.strokeStyle = '#2a4a66'; g.lineWidth = 6;
+    g.beginPath(); g.roundRect((640 - w) / 2, 10, w, 100, 40); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(300, 108); g.lineTo(320, 160); g.lineTo(346, 108); g.closePath(); g.fill();
+    g.fillStyle = '#ffffff'; g.fillRect(304, 104, 40, 8);
+    g.fillStyle = '#1d3347'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 320, 62);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    bubble.scale.set(1.5, 0.42, 1); bubble.center.set(0.5, 0.0); bubble.position.set(0, ((acc.hat?.visible || acc.helmet?.visible) ? 0.66 : 0.42) + 0.14, 0); bubble.renderOrder = 6;
+    head.add(bubble); sayT = dur;
+  }
   // 해수욕장 필수 아이템 (대여소에서 5분)
   const acc = {};
   {
@@ -541,5 +561,5 @@ float mn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 
   // 1인칭(발 보기): 몸통·머리·팔·꼬리를 숨기고 다리와 발만 보여요
   function setFirstPerson(on) { for (const ch of body.children) ch.visible = on ? legs.some((l) => l.p === ch) : true; for (const l of legs) l.p.children[0].visible = !on; }   // 발만 보이게 (다리 숨김)
-  return { root, rig, update, setMud, setFirstPerson, get rightPaw() { return arms[1].paw; }, get mud() { return mud; }, getAccessories, setTube, setBlush, setName, setAccessory, setFur, holdSlot, eatSlot, tube, head, body, shadowMesh, get fur() { return mFur.color; } };
+  return { root, rig, update, setMud, setFirstPerson, get rightPaw() { return arms[1].paw; }, get mud() { return mud; }, getAccessories, say, setTube, setBlush, setName, setAccessory, setFur, holdSlot, eatSlot, tube, head, body, shadowMesh, get fur() { return mFur.color; } };
 }

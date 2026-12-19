@@ -9,7 +9,29 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const tri = (x) => Math.abs((((x % 2) + 2) % 2) - 1);        // 0..1..0 삼각파 (미터 바늘)
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o });
 
-export function createMinigames({ scene, world, fx, sound, player, isNight, toast }) {
+// 반으로 갈라진 수박 한 쪽: 초록 껍질(아래) · 하얀 테두리 · 빨간 속살(위) · 작은 검은 씨
+export function makeMelonHalf(R = 0.5) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const cg = c.getContext('2d');
+  cg.fillStyle = '#3d9a45'; cg.fillRect(0, 0, 128, 64); cg.fillStyle = '#1f5f2c';
+  for (let i = 0; i < 128; i += 16) { cg.beginPath(); cg.moveTo(i, 0); cg.lineTo(i + 8, 0); cg.lineTo(i + 12, 64); cg.lineTo(i + 4, 64); cg.fill(); }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const h = new THREE.Group();
+  const rind = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, side: THREE.DoubleSide }));
+  rind.rotation.x = Math.PI;                       // 둥근 쪽이 아래로
+  const rim = new THREE.Mesh(new THREE.CircleGeometry(R * 0.995, 28), new THREE.MeshStandardMaterial({ color: 0xeaf3d2, roughness: 0.6 })); rim.rotation.x = -Math.PI / 2; rim.position.y = 0.0015;
+  const flesh = new THREE.Mesh(new THREE.CircleGeometry(R * 0.88, 28), new THREE.MeshStandardMaterial({ color: 0xe8284f, roughness: 0.35 })); flesh.rotation.x = -Math.PI / 2; flesh.position.y = 0.003;
+  const mid = new THREE.Mesh(new THREE.CircleGeometry(R * 0.3, 20), new THREE.MeshStandardMaterial({ color: 0xff5f7e, roughness: 0.35 })); mid.rotation.x = -Math.PI / 2; mid.position.y = 0.0045;
+  h.add(rind, rim, flesh, mid);
+  const seedMat = new THREE.MeshStandardMaterial({ color: 0x15110f, roughness: 0.5 });
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2 + (k % 2) * 0.2, rr = R * (k % 2 ? 0.44 : 0.62);
+    const seed = new THREE.Mesh(new THREE.SphereGeometry(R * 0.04, 6, 4), seedMat); seed.scale.set(0.7, 0.35, 1.2);
+    seed.position.set(Math.cos(a) * rr, 0.008, Math.sin(a) * rr); seed.rotation.y = -a; h.add(seed);
+  }
+  return h;
+}
+
+export function createMinigames({ scene, world, fx, sound, player, isNight, toast, giveMelon }) {
   const $ = (s) => document.querySelector(s);
   const el = { melon: $('#mg-melon'), hpbar: $('#mg-hpbar'), hp: $('#mg-hp'), box: $('#mg'), title: $('#mg-title'), sub: $('#mg-sub'), score: $('#mg-score'), label: $('#mg-label'), meterWrap: $('#mg-meterwrap'), zone: $('#mg-zone'), needle: $('#mg-needle'), ticks: $('#mg-ticks'), btn: $('#mg-btn'), hint: $('#mg-hint') };
   let best = {};
@@ -111,15 +133,11 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
     }
     const halves = [];
     for (const sd of [-1, 1]) {
-      const h = new THREE.Group();
-      const sh = new THREE.Mesh(new THREE.SphereGeometry(R, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 }));
-      const fl = new THREE.Mesh(new THREE.CircleGeometry(R, 20), std(0xe8365b, { roughness: 0.3 })); fl.rotation.x = Math.PI / 2; fl.position.y = 0.001;
-      for (let k = 0; k < 9; k++) { const seed = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 4), std(0x1a1a1a)); seed.scale.y = 0.4; const a = Math.random() * 6.28, rr = Math.random() * R * 0.7; seed.position.set(Math.cos(a) * rr, 0.004, Math.sin(a) * rr); h.add(seed); }
-      h.add(sh, fl); h.scale.x = 1.2; h.userData.sd = sd; h.visible = false; g.add(h); halves.push(h);
+      const h = makeMelonHalf(R); h.scale.x = 1.2; h.userData.sd = sd; h.visible = false; g.add(h); halves.push(h);
     }
     const stickG = new THREE.CylinderGeometry(0.045, 0.045, 1.6, 6); stickG.translate(0, 0.8, 0);
     const stick = new THREE.Mesh(stickG, std(0x9a6b3a)); g.add(stick);
-    const melonY = ty + 0.85 + R;
+    const melonY = ty + 0.85 + R, tableTop = ty + 0.85 + R * 0.12;
     let s = null, swing = 0;
     function reset() {
       whole.visible = true; whole.position.set(T.x, melonY, T.z); whole.rotation.set(0, 0, 0); whole.scale.set(1.2, 1, 1);
@@ -148,11 +166,12 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         if (s.hp <= 0) this.smash();
       },
       smash() {
-        this.phase = 'broke'; this.timer = 0.9;
+        this.phase = 'broke'; this.timer = 2.2;
         const tt = +s.t.toFixed(2);
         whole.visible = false; stick.visible = false;
         const p = new THREE.Vector3(T.x, melonY, T.z);
-        halves.forEach((h) => { h.visible = true; h.position.set(T.x, melonY, T.z); h.rotation.set(0, 0, h.userData.sd * Math.PI / 2); h.userData.v = new THREE.Vector3(h.userData.sd * 1.8, 3, (Math.random() - 0.5)); });
+        // 반으로 갈라져 테이블 위에 속살이 위로 보이게 놓여요 (떨어지지 않아요)
+        halves.forEach((h) => { h.visible = true; h.position.set(T.x, tableTop + R * 0.1, T.z); h.rotation.set(0, 0, 0); h.userData.open = 0; });
         sound.hit(1.2); sound.cheer(0.5); fx.sparkle(p, col(0xff3355), 22); fx.sparkle(p, col(0x7be08a), 10); fx.confetti(p, 20);
         s.final = tt;
       },
@@ -165,8 +184,8 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
           if (s.t >= LIMIT) { cleanupFail(); return; }
         } else if (this.phase === 'broke') {
           this.timer -= dt;
-          for (const h of halves) { const v = h.userData.v; v.y -= 9 * dt; h.position.addScaledVector(v, dt); h.rotation.x += h.userData.sd * 2.5 * dt; if (h.position.y < ty + 0.1) { h.position.y = ty + 0.1; v.set(0, 0, 0); } }
-          if (this.timer <= 0) { el.melon.hidden = true; el.hpbar.hidden = true; finish('melon', s.final, `${s.final.toFixed(2)}초 만에 수박을 깼어요! 🍉`, false); }
+          for (const h of halves) { h.userData.open = Math.min(1, (h.userData.open || 0) + dt * 2.4); const e = 1 - Math.pow(1 - h.userData.open, 3); h.position.x = T.x + h.userData.sd * (0.05 + e * 0.62); h.position.y = tableTop + R * 0.1 + Math.sin(e * Math.PI) * 0.12; h.rotation.z = -h.userData.sd * (1 - e) * 0.5; }
+          if (this.timer <= 0) { el.melon.hidden = true; el.hpbar.hidden = true; if (giveMelon) giveMelon(); finish('melon', s.final, `${s.final.toFixed(2)}초 만에 수박을 깼어요! 🍉`, false); }
         }
         // 막대 휘두르기 + 수박 원상복구
         if (this.phase === 'smash' || this.phase === 'count') {
