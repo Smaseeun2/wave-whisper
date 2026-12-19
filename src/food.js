@@ -337,7 +337,7 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
   function holdSnack() {
     if (snack.held || inv.shrimp <= 0) return;
     snack.held = true; snack.wait = 3.5 + Math.random() * 4.5;
-    if (!snack.mesh) { snack.mesh = makeShrimpStick(); snack.mesh.position.set(0, -0.1, 0.01); snack.mesh.rotation.set(0, 0, Math.PI / 2); snack.mesh.scale.setScalar(1.4); }
+    if (!snack.mesh) { snack.mesh = makeShrimpStick(); snack.mesh.position.set(0, -0.16, 0.0); snack.mesh.rotation.set(0, 0, Math.PI / 2); snack.mesh.scale.setScalar(2.2); }
     avatar.rightPaw.add(snack.mesh); snack.mesh.visible = true; sound.pickup?.();
   }
   function eatSnack() {
@@ -355,8 +355,8 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
   function snackStep(dt, time) {
     if (snack.held && snack.eatT > 0) {
       snack.eatT -= dt; const k = 1 - Math.max(0, snack.eatT) / 1.6;
-      snack.mesh.scale.setScalar(1.4 * (1 - 0.9 * k)); if (Math.random() < dt * 5) sound.hit?.(0.12);
-      if (snack.eatT <= 0) { const st = snack.mesh; st.scale.setScalar(1.4); putSnack(); inv.shrimp = Math.max(0, inv.shrimp - 1); toast(`냠냠! 바삭바삭 새우과자 (남은 과자 ${inv.shrimp}개)`, 2400); sound.ding?.(); }
+      snack.mesh.scale.setScalar(2.2 * (1 - 0.9 * k)); if (Math.random() < dt * 5) sound.hit?.(0.12);
+      if (snack.eatT <= 0) { const st = snack.mesh; st.scale.setScalar(2.2); putSnack(); inv.shrimp = Math.max(0, inv.shrimp - 1); toast(`냠냠! 바삭바삭 새우과자 (남은 과자 ${inv.shrimp}개)`, 2400); sound.ding?.(); }
     }
     if (snack.held && !isNight() && thief.st === 'none') { snack.wait -= dt; if (snack.wait <= 0) startThief(); }
     const g = thief.g; if (!g || thief.st === 'none') return;
