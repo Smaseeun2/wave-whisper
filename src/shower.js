@@ -27,7 +27,7 @@ export function createShowers({ scene, world, fx, sound }) {
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, W + 0.1, 8), metal); rod.rotation.z = Math.PI / 2; rod.position.set(0, 2.1, -D / 2); g.add(rod);
     const cc = document.createElement('canvas'); cc.width = 128; cc.height = 64; const cg = cc.getContext('2d'); cg.fillStyle = '#bfe6f5'; cg.fillRect(0, 0, 128, 64); cg.fillStyle = '#ffffff'; for (let k = 0; k < 8; k++) cg.fillRect(k * 16 + 2, 0, 6, 64);
     const ct = new THREE.CanvasTexture(cc); ct.colorSpace = THREE.SRGBColorSpace;
-    const door = new THREE.Mesh(new THREE.PlaneGeometry(W, 1.95, 12, 1), new THREE.MeshStandardMaterial({ map: ct, transparent: true, opacity: 0.55, side: THREE.DoubleSide, roughness: 0.9, depthWrite: false }));
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(W, 1.95, 12, 1), new THREE.MeshStandardMaterial({ map: ct, transparent: true, opacity: 0.3, side: THREE.DoubleSide, roughness: 0.9, depthWrite: false }));
     door.position.set(0, 1.1, -D / 2); door.geometry.translate(W / 2, 0, 0); door.position.x = -W / 2; g.add(door);
     const lb = label(); lb.position.set(0, H + 0.4, -D / 2 - 0.16); g.add(lb);
     scene.add(g);

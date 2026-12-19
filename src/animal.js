@@ -352,7 +352,7 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     }
     if (st.wash && mode !== 'swim') {   // 샤워: 두 손으로 몸을 번갈아 쓱쓱 닦기
       const w = Math.sin(t * 9), w2 = Math.sin(t * 9 + 1.6);
-      tg.aL = [-0.9 + w * 0.45, 0.65, 0.55 + w2 * 0.15]; tg.aR = [-0.9 - w * 0.45, -0.65, -0.55 - w2 * 0.15];
+      tg.aL = [-1.45 + w * 0.3, 0.45, 0.2 + w2 * 0.2]; tg.aR = [-1.45 - w * 0.3, -0.45, -0.2 - w2 * 0.2];   // 팔을 앞으로 뻗어 가슴 앞에서 비벼요
       tg.bodyZ = w * 0.05; tg.headY = Math.sin(t * 4) * 0.25; tg.headX = 0.15;
     }
     if (st.sparkler && mode !== 'sit' && mode !== 'swim' && mode !== 'fall') {
