@@ -34,13 +34,10 @@ export function createBlower({ scene, world, fx, sound, avatar, player, toast, c
   world.circles.push({ x: BLOWER.x, z: BLOWER.z, r: 0.42 });
 
   const stand = { x: BLOWER.x - 1.3, z: BLOWER.z - 0.15 };
-  const lift = DECK_TOP - heightAt(stand.x, stand.z);   // 널빤지 위로 발을 올려요
+  const lift = DECK_TOP + 0.07 - heightAt(stand.x, stand.z);   // 널빤지 위로 발을 올려요
   const S = { on: false, grains: [], flying: [], hold: false, cd: 0, ptr: null, gun: null, aim: new THREE.Vector3(), prevAim: new THREE.Vector3(), puffT: 0 };
   const gm = std(0x2e1a0c, { roughness: 1 });
   const geo = new THREE.SphereGeometry(1, 7, 6);
-  const btn = document.createElement('button'); btn.id = 'blow-hold'; btn.type = 'button'; btn.hidden = true; btn.textContent = '칙~ 불기'; document.body.append(btn);
-  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); btn.setPointerCapture?.(e.pointerId); S.hold = true; S.ptr = null; });
-  for (const t of ['pointerup', 'pointercancel']) btn.addEventListener(t, () => { S.hold = false; });
   canvas?.addEventListener('pointerdown', (e) => { if (!S.on) return; e.stopPropagation(); S.hold = true; S.ptr = { x: e.clientX, y: e.clientY }; }, true);
   window.addEventListener('pointermove', (e) => { if (S.on && S.hold && S.ptr) S.ptr = { x: e.clientX, y: e.clientY }; });
   window.addEventListener('pointerup', (e) => { if (S.on && S.ptr) { S.hold = false; S.ptr = null; } });
@@ -52,15 +49,15 @@ export function createBlower({ scene, world, fx, sound, avatar, player, toast, c
   window.addEventListener('keyup', (e) => { if (e.code === 'Space' || e.code === 'KeyE') S.hold = false; });
   window.addEventListener('blur', () => { S.hold = false; });
 
-  const camPos = () => new THREE.Vector3(stand.x, DECK_TOP + 0.62, stand.z + 0.22);
-  const lookPos = () => new THREE.Vector3(stand.x, DECK_TOP + 0.03, stand.z - 0.1);
+  const camPos = () => new THREE.Vector3(stand.x, DECK_TOP + 1.4, stand.z + 0.7);
+  const lookPos = () => new THREE.Vector3(stand.x, DECK_TOP + 0.06, stand.z - 0.14);
 
   function start(n) {
     S.on = true; S.hold = false; S.cd = 0; S.ptr = null;
     player.rest = null; player.emote = null; player.vel.set(0, 0, 0);
     player.pos.set(stand.x, 0, stand.z); player.yaw = Math.PI;
     avatar.setFirstPerson?.(true);
-    avatar.root.position.set(stand.x, DECK_TOP, stand.z); avatar.root.rotation.y = Math.PI; avatar.root.updateMatrixWorld(true);
+    avatar.root.position.set(stand.x, DECK_TOP + 0.07, stand.z); avatar.root.rotation.y = Math.PI; avatar.root.updateMatrixWorld(true);
     for (let i = 0; i < n; i++) {   // 발등과 발가락 사이에 낀 흙 알갱이
       const m = new THREE.Mesh(geo, gm), foot = i % 2 ? 1 : -1, k = (i / 2) | 0, nn = Math.ceil(n / 2);
       const toe = nn > 1 ? k / (nn - 1) : 0.5;
@@ -69,18 +66,18 @@ export function createBlower({ scene, world, fx, sound, avatar, player, toast, c
       m.userData = { base: m.position.clone(), prog: 0 }; avatar.root.add(m); S.grains.push(m);
     }
     S.gun = makeGun(); scene.add(S.gun);
-    btn.hidden = false; document.body.classList.add('blowing');
+    document.body.classList.add('blowing');
     toast('분사기로 발의 흙을 문질러 날려 보세요 (화면을 누른 채 움직이기)', 3200);
   }
   function stop(done) {
     if (!S.on) return;
-    S.on = false; btn.hidden = true; document.body.classList.remove('blowing');
+    S.on = false; document.body.classList.remove('blowing');
     avatar.setFirstPerson?.(false);
     for (const m of S.grains) m.removeFromParent(); S.grains.length = 0;
     if (S.gun) { scene.remove(S.gun); S.gun = null; }
     if (done) { toast('발이 뽀송해졌어요', 2400); sound.ding?.(); }
   }
-  const tmp = new THREE.Vector3(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(DECK_TOP + 0.1));
+  const tmp = new THREE.Vector3(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(DECK_TOP + 0.2));
   function aimPoint() {
     if (S.ptr) {
       ndc.set(S.ptr.x / innerWidth * 2 - 1, -(S.ptr.y / innerHeight) * 2 + 1);

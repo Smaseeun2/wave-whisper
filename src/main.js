@@ -326,6 +326,7 @@ async function main() {
     if (e.code === 'KeyX') { doEmote('cheer'); return; }
     if (e.code === 'KeyZ') { doEmote('wave'); return; }
     if (e.code === 'KeyV') { toggleSit(); return; }
+    if (e.code === 'KeyB') { toggleLie(); return; }
     if (e.code === 'KeyQ') { if (player.stick) putDownStick(); else if (player.carry && !vb.active) dropBall(); return; }
     if (e.code === 'Escape' && player.stick) { putDownStick(); return; }
     if (e.code === 'Space') { e.preventDefault(); act.jump = true; return; }
@@ -350,6 +351,8 @@ async function main() {
     const end = (e) => { if (e.pointerId !== jid) return; jid = null; stick.x = stick.y = 0; knob.style.transform = ''; joy.classList.remove('active'); };
     joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
   }
+  $('#btn-sit').addEventListener('click', () => { if (entered && !adOpen) toggleSit(); });
+  $('#btn-lie').addEventListener('click', () => { if (entered && !adOpen) toggleLie(); });
   $('#btn-wave').addEventListener('click', () => { if (entered && !adOpen) doEmote('wave'); });
   $('#btn-jump').addEventListener('click', () => { if (entered && !adOpen) act.jump = true; });
   $('#btn-cheer').addEventListener('click', () => { if (entered && !adOpen) doEmote('cheer'); });
@@ -386,6 +389,11 @@ async function main() {
     if (player.swimming) return;
     player.rest = null; player.emote = kind; player.emoteT = kind === 'cheer' ? 1.7 : 1.8;
     if (kind === 'cheer') { sound.cheer(0.55); fx.confetti(new THREE.Vector3(player.pos.x, heightAt(player.pos.x, player.pos.z) + 1.8, player.pos.z), 14); }
+  }
+  function toggleLie() {
+    if (player.swimming || player.tripT >= 0 || vb.active) return;
+    if (player.rest) { player.rest = null; return; }
+    player.rest = { kind: 'lie', spot: null };
   }
   function toggleSit() {
     if (player.swimming || player.tripT >= 0 || vb.active) return;
