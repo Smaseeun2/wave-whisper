@@ -431,7 +431,7 @@ async function main() {
     const hf = world.hut.front, dh = Math.hypot(px - hf.x, pz - hf.z);
     if (dh < 4.2) cands.push({
       score: dh / 4.2 * 0.8,
-      label: night ? '대여소는 낮에만 열어요 (06–19시)' : '🏖️ 대여소 · 튜브 · 서핑보드 · 선글라스 · 모자', enabled: !night, run: openRental
+      label: night ? '대여소는 낮에만 열어요 (06–19시)' : '대여소 구경하기', enabled: !night, run: openRental
     });
     // 불꽃놀이
     const dl = Math.hypot(px - world.launcher.x, pz - world.launcher.z);
