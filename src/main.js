@@ -444,7 +444,7 @@ async function main() {
     cands.push(...fishing.cands(px, pz, night, !!(player.carry || player.stick || player.sparkler)));
     // 샤워실 (한 칸에 한 명)
     { const n = showers.nearest(px, pz); if (n) { const busy = showerBusy().has(n.s.i); const hands = player.carry || player.stick || player.sparkler;
-        cands.push({ score: n.d / 3.2 * 0.5, label: busy ? '샤워실 사용 중' : (hands ? '손을 비우고 들어가세요' : (player.trips >= 2 ? '샤워하기 (흙 씻기)' : '샤워하기')), enabled: !busy && !hands, run: () => enterShower(n.s) }); } }
+        cands.push({ score: n.d / 3.2 * 0.5, label: busy ? '샤워실 사용 중' : (hands ? '손을 비우고 들어가세요' : '샤워하기'), enabled: !busy && !hands, run: () => enterShower(n.s) }); } }
     // 모닥불
     const df = Math.hypot(px - world.fire.x, pz - world.fire.z);
     if (df < 5.0) cands.push({ score: df / 5.0 * 0.8, label: world.fire.lit ? '🔥 불 끄기' : (night ? '🔥 불 피우기' : '캠프파이어는 밤에 피울 수 있어요'), enabled: world.fire.lit || night, run: toggleFire });
