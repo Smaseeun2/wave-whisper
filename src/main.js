@@ -297,16 +297,16 @@ async function main() {
   const joy = $('#joystick');
   if (isTouch) {
     joy.hidden = false;
-    const knob = joy.querySelector('.knob'); let jid = null; const R = 52;
+    const knob = joy.querySelector('.knob'); let jid = null; const R = 56;
     const set = (e) => {
       const r = joy.getBoundingClientRect();
       let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
       const len = Math.hypot(dx, dy); if (len > R) { dx = dx / len * R; dy = dy / len * R; }
       stick.x = dx / R; stick.y = -dy / R; knob.style.transform = `translate(${dx}px, ${dy}px)`;
     };
-    joy.addEventListener('pointerdown', (e) => { jid = e.pointerId; joy.setPointerCapture(jid); set(e); });
+    joy.addEventListener('pointerdown', (e) => { e.preventDefault(); jid = e.pointerId; joy.setPointerCapture(jid); joy.classList.add('active'); set(e); });
     joy.addEventListener('pointermove', (e) => { if (e.pointerId === jid) set(e); });
-    const end = (e) => { if (e.pointerId !== jid) return; jid = null; stick.x = stick.y = 0; knob.style.transform = ''; };
+    const end = (e) => { if (e.pointerId !== jid) return; jid = null; stick.x = stick.y = 0; knob.style.transform = ''; joy.classList.remove('active'); };
     joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
   }
   $('#btn-act').addEventListener('click', () => { if (entered && !adOpen) runInteraction(); });
