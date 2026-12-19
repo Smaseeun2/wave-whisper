@@ -511,5 +511,5 @@ float mn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 
   // 1인칭(발 보기): 몸통·머리·팔·꼬리를 숨기고 다리와 발만 보여요
   function setFirstPerson(on) { for (const ch of body.children) ch.visible = on ? legs.some((l) => l.p === ch) : true; }
-  return { root, rig, update, setMud, setFirstPerson, get mud() { return mud; }, getAccessories, setTube, setBlush, setName, setAccessory, setFur, holdSlot, eatSlot, tube, head, body, shadowMesh, get fur() { return mFur.color; } };
+  return { root, rig, update, setMud, setFirstPerson, get rightPaw() { return arms[1].paw; }, get mud() { return mud; }, getAccessories, setTube, setBlush, setName, setAccessory, setFur, holdSlot, eatSlot, tube, head, body, shadowMesh, get fur() { return mFur.color; } };
 }

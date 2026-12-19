@@ -766,8 +766,8 @@ async function main() {
   // ── 스파클러 (밤): 흔들면 불꽃 잔상, 점점 타서 사라짐 ──
   const SPARK_LIFE = 32;
   const sparkLight = new THREE.PointLight(0xffa24a, 0, 9, 1.8); scene.add(sparkLight);
-  const sparkMat = new THREE.MeshBasicMaterial({ color: 0x9a9aa6 });
-  const sparkWire = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 5), sparkMat);
+  const sparkMat = new THREE.MeshBasicMaterial({ color: 0xd6d6e0 });
+  const sparkWire = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1, 6), sparkMat);
   const sparkHead = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff1b0 }));
   sparkWire.visible = sparkHead.visible = false; scene.add(sparkWire, sparkHead);
   const sparkPlane = new THREE.Plane(), sparkHit = new THREE.Vector3();
@@ -811,9 +811,11 @@ async function main() {
     fx.sparkBurst(sp.tip, 4);
     // 모양: 타서 짧아지는 철사
     const d = sp.tip.clone().sub(hand); if (d.lengthSq() < 1e-4) d.set(0, 1, 0); d.normalize();
-    const len = Math.max(0.05, 0.42 * (1 - b)), base = sp.tip.clone().addScaledVector(d, -len);
+    // 철사는 수달 오른손에 꽂혀 있고 끝에서 불꽃이 타요
+    const paw = avatar.rightPaw.getWorldPosition(new THREE.Vector3());
+    d.copy(sp.tip).sub(paw); const len = Math.max(0.08, d.length()); d.normalize(); const base = paw.clone();
     sparkWire.visible = sparkHead.visible = true;
-    sparkWire.scale.set(1, len, 1); sparkWire.position.copy(sp.tip).addScaledVector(d, -len / 2);
+    sparkWire.scale.set(1, len, 1); sparkWire.position.copy(paw).addScaledVector(d, len / 2);
     sparkWire.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
     sparkHead.position.copy(sp.tip);
     sparkLight.position.copy(sp.tip); sparkLight.intensity = 5 * (1 - b * 0.5) * (0.7 + Math.random() * 0.6);
