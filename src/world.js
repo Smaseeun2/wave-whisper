@@ -387,11 +387,6 @@ export function buildWorld(scene, fx) {
     const tape = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, netLen), MAT.white);
     tape.position.set(court.cx, ny + 2.43, court.cz);
     cg.add(tape);
-    const sg = sign('비치발리볼 코트\n공을 들고 입장!', { w: 2.4, h: 1.1, bg: '#0b5aa0', font: 'bold 46px "Malgun Gothic",sans-serif' });
-    sg.position.set(court.minX - 1.2, ny + 1.5, court.maxZ + 1.4);
-    sg.rotation.y = 0;
-    cg.add(sg);
-    court.sign = sg;
     // ── 점수판 (상호작용하면 점수내기 모드) ──
     {
       const cv = document.createElement('canvas'); cv.width = 512; cv.height = 320;

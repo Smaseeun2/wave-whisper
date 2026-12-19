@@ -18,8 +18,6 @@ export function createSurfboard(color = BOARD_COLORS[Math.floor(Math.random() * 
   top.scale.set(0.3, 0.05, 0.92); g.add(top);
   const stripe = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8), std(0xffffff, { roughness: 0.4 }));
   stripe.scale.set(0.07, 0.055, 0.9); stripe.position.y = 0.003; g.add(stripe);
-  const fin = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 4), std(0x333840));
-  fin.position.set(0, -0.1, -0.62); fin.rotation.x = -0.3; g.add(fin);
   g.userData.len = 1.84;
   return g;
 }

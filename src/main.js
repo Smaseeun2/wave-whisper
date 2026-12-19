@@ -1136,7 +1136,7 @@ async function main() {
       if (sp > 2.5 && surfWake <= 0) { surfWake = 0.12; fx.splash(new THREE.Vector3(player.pos.x - Math.sin(player.yaw) * 0.8, 0.05, player.pos.z - Math.cos(player.yaw) * 0.8), 2, 0.5); }
     } else {
       if (surfBoard.parent !== avatar.root) avatar.root.add(surfBoard);
-      surfBoard.position.set(0.345, 0.55, 0.04); surfBoard.rotation.set(0.04, 0, Math.PI / 2); surfBoard.scale.setScalar(0.62);   // 오른팔 옆에 세워서 끼고 가요 (긴 쪽은 앞뒤로, 폭이 높이)
+      surfBoard.position.set(0.30, 0.46, 0.04); surfBoard.rotation.set(0.04, 0, Math.PI / 2); surfBoard.scale.setScalar(0.62);   // 오른팔 옆에 세워서 끼고 가요 (긴 쪽은 앞뒤로, 폭이 높이)
     }
   }
 
@@ -1359,7 +1359,7 @@ async function main() {
     avatar.root.position.set(player.pos.x, y + (blower.active ? blower.lift : 0), player.pos.z);
     avatar.root.rotation.y = player.yaw + (player.trick && player.trick.k === 2 ? Math.min(1, player.trick.t / 0.8) * Math.PI * 2 : 0);
     if (player.boostT > 0 && (mode === 'run' || mode === 'walk')) speedN = Math.min(speedN * 0.8, 1.6);
-    avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: (!!player.carry && !vb.active) || fishing.carryPose, wash: !!player.shower, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
+    avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: (!!player.carry && !vb.active) || fishing.carryPose, wash: !!player.shower, board: surfBoard.visible && surfBoard.parent === avatar.root, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
     avatar.setTube(hasTube());
     // 게임 중 공을 든 채 대기(서브 전)
     if (vb.active && vb.state === 'serve' && player.carry) { /* 손에 그대로 */ }
