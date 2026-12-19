@@ -189,10 +189,10 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
 
   function nextWaypoint() {
     for (let i = 0; i < 12; i++) {
-      const x = rnd(-72, 72), z = rnd(-46, -24);
+      const x = rnd(-72, 72), z = rnd(-(SWIM_TUBE + 34), -(SWIM_TUBE + 12));   // 가장 먼 빨간 부표 줄 바깥에서만 놀아요
       if (Math.hypot(x - M.x, z - M.z) > 26) return { x, z };
     }
-    return { x: clamp(-M.x, -70, 70), z: -34 };
+    return { x: clamp(-M.x, -70, 70), z: -(SWIM_TUBE + 22) };
   }
   function bump(big) {
     S.hop = 1; S.bc++;
@@ -250,7 +250,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
     if (towards) { S.wp = towards; }
     else {
       S.wpT -= dt;
-      if (!S.wp || Math.hypot(S.wp.x - M.x, S.wp.z - M.z) < 11 || S.wpT <= 0 || Math.abs(M.x) > 76 || M.z > -20) { S.wp = nextWaypoint(); S.wpT = 7; }
+      if (!S.wp || Math.hypot(S.wp.x - M.x, S.wp.z - M.z) < 11 || S.wpT <= 0 || Math.abs(M.x) > 76 || M.z > -(SWIM_TUBE + 8)) { S.wp = nextWaypoint(); S.wpT = 7; }
     }
     const want = Math.atan2(S.wp.x - M.x, S.wp.z - M.z);
     const rate = 1.15 * Math.pow(6 / Math.max(6, M.speed), 0.35);
@@ -259,7 +259,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
     M.roll += (clamp(-((M.yaw - prev) / Math.max(dt, 1e-3)) * 0.18 * Math.min(M.speed / 10, 1.3), -0.3, 0.3) - M.roll) * (1 - Math.exp(-5 * dt));
     M.speed += (targetSpeed - M.speed) * (1 - Math.exp(-1.3 * dt));
     M.x += Math.sin(M.yaw) * M.speed * dt; M.z += Math.cos(M.yaw) * M.speed * dt;
-    M.z = clamp(M.z, -(SWIM_TUBE - 4), -9); M.x = clamp(M.x, -80, 80);
+    M.z = clamp(M.z, -(SWIM_TUBE + 50), -9); M.x = clamp(M.x, -80, 80);
   }
   function rope_follow(dt) {
     const hx = M.x - Math.sin(M.yaw) * HITCH_BACK, hz = M.z - Math.cos(M.yaw) * HITCH_BACK;
@@ -298,6 +298,15 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
     void idle;
   }
 
+  // 같이 탄 다른 사용자도 보트 자리에 앉아 있게 (net.js 가 매 프레임 불러요)
+  const seatVec = new THREE.Vector3();
+  const seatHook = (id) => {
+    if (S.playerState !== 'seat' || S.phase === 'idle') return null;
+    const r = S.riders.find((x) => x.remote === id);
+    if (!r || r.state !== 'seat' || r.seat < 0) return null;
+    seatWorld(r.seat, seatVec);
+    return { pos: seatVec, yaw: B.yaw, roll: 0 };
+  };
   function updateRiders(dt, time) {
     for (const r of S.riders) {
       if (!r.a) continue;
@@ -443,8 +452,8 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
     if (S.phase === 'run') {
       // 흰 부표 밖으로 나가는 구간은 시간에 넣지 않고, 바나나보트가 부표를 넘으면 그때부터 30초
       if (!S.started) {
-        motorAI(dt, 8, { x: M.x, z: -(SWIM_FREE + 16) });
-        if (B.z < -(SWIM_FREE + 3)) { S.started = true; S.t = 0; S.wp = null; }
+        motorAI(dt, 8, { x: M.x, z: -(SWIM_TUBE + 18) });
+        if (B.z < -(SWIM_TUBE + 8)) { S.started = true; S.t = 0; S.wp = null; }
       } else {
         S.t += dt;
         const u = clamp(S.t / RUN_T, 0, 1);
@@ -535,6 +544,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
   // 터치: 화면 왼쪽/오른쪽 절반을 누르면 그 방향
   window.addEventListener('pointerdown', (e) => { if (S.ch && e.pointerType === 'touch') tap(e.clientX < innerWidth / 2 ? 'L' : 'R'); });
   api.update = update;
+  api.seatHook = seatHook;
   api.state = S;
   api.parts = { banana, motor, B, M };
   // 초기 배치

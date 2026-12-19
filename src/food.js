@@ -64,7 +64,7 @@ export function makeCup() {
     tops.children.forEach((m, i) => { m.visible = bf > 0.01 && (noodles > 0 ? noodles / 6 > i / tops.children.length * 0.9 : i < 3); m.position.y = noodles > 0 ? 0.0 : -0.0; });
   };
   g.userData.setLevel(6, 1);
-  const lid = new THREE.Mesh(new THREE.CircleGeometry(0.15, 18, 0, Math.PI), std(0xf6f6f2, { side: THREE.DoubleSide })); lid.position.set(0, 0.135, -0.1); lid.rotation.x = -Math.PI / 2 + 1.0; g.add(lid);
+  const lid = new THREE.Mesh(new THREE.CircleGeometry(0.15, 18, 0, Math.PI), std(0xf6f6f2, { side: THREE.DoubleSide })); lid.position.set(0, 0.135, 0.1); lid.rotation.x = Math.PI / 2 - 1.0; g.add(lid);
   return g;
 }
 export function makeSticks() {

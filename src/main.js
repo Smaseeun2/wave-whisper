@@ -596,7 +596,7 @@ async function main() {
     if (ref.kind === 'bench') { player.pos.x = ref.x; player.pos.z = ref.z + (ref.row === 0 ? -0.95 : 0.95); }
     else if (ref.ax !== undefined) { player.pos.x = ref.ax; player.pos.z = ref.az; }
     fx.sparkle(new THREE.Vector3(ref.x, 0.8, ref.z), new THREE.Color(spotColor), 8);
-    ui.toast(ref.kind === 'bench' ? '📸 벤치에 앉았어요 · E 로 사진을 찍어요 (움직이면 일어나요)' : ref.kind === 'pbench' || ref.kind === 'swing' ? '앉았어요 · 움직이면 일어나요' : ref.kind === 'pchair' || ref.kind === 'mat' ? '앉았어요 · 컵라면이 있으면 E 로 먹을 수 있어요 (움직이면 일어나요)' : ref.kind === 'chair' ? '편하게 쉬는 중… 움직이면 일어나요' : '일광욕 중… 움직이면 일어나요', 2600);
+    if (ref.kind !== 'pchair' && ref.kind !== 'mat') ui.toast(ref.kind === 'bench' ? '📸 벤치에 앉았어요 · E 로 사진을 찍어요 (움직이면 일어나요)' : ref.kind === 'pbench' || ref.kind === 'swing' ? '앉았어요 · 움직이면 일어나요' : ref.kind === 'pchair' || ref.kind === 'mat' ? '앉았어요 · 컵라면이 있으면 E 로 먹을 수 있어요 (움직이면 일어나요)' : ref.kind === 'chair' ? '편하게 쉬는 중… 움직이면 일어나요' : '일광욕 중… 움직이면 일어나요', 2600);
   }
   function joinVg() {
     const v = net.vball; if (!v || v.owner === net.myId || vb.active) return;
@@ -1614,6 +1614,7 @@ async function main() {
   window.addEventListener('visibilitychange', () => { last = performance.now(); });
 
   const net = createNet({ scene, avatar, myName, makeGuard, getMode: () => netMode, getRoom: wantedRoom, onRoom: (r) => { if (entered) ui.toast(r === 'night' ? '🌙 밤 서버로 옮겨 왔어요' : '☀️ 낮 서버로 옮겨 왔어요', 3200); } });
+  net.seatHook = bb.seatHook;
   net.onFirework((m) => { if (!entered) return; world.launchRocket(sound, m.shape); if (m.twin) setTimeout(() => world.launchRocket(sound, 'sphere'), 250); });
   net.onMeteor((m) => { if (sky.state.isNight && entered) meteor.spawn(m); });
 

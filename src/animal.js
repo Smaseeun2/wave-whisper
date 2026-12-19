@@ -336,7 +336,7 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
       const cupLike = ud.cup && ud.cup.visible ? ud.cup : (ud.can && ud.can.visible ? ud.can : null);
       if (e.kind === 'noodle' || e.kind === 'hold') {
         const s = e.kind === 'noodle' ? sn : 0;
-        tg.aL = [-1.05, 0.3, 0.1]; tg.aR = [-1.0 - 0.95 * s, -0.15, -0.1];
+        tg.aR = [-1.05, -0.3, -0.1]; tg.aL = [-1.0 - 0.95 * s, 0.15, 0.1];   // 젓가락 든 쪽 팔이 움직여요
         tg.headX = 0.12 * (1 - s) - 0.06 * s + (s > 0.7 ? Math.sin(t * 18) * 0.04 : 0);
         const pl = e.place || 0;   // 0 손 · 1 식탁 위 · 2 돗자리 바닥
         if (ud.cup) { if (pl === 1) ud.cup.position.set(0, 0.62, 0.78); else if (pl === 2) ud.cup.position.set(0, -0.2, 0.72); else ud.cup.position.set(0, 0.36, 0.5); ud.cup.rotation.set(0, 0, 0); }

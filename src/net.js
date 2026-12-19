@@ -116,7 +116,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
     }
     // 다른 접속자 부드럽게 따라가기
     const k = 1 - Math.exp(-dt * 12);
-    for (const r of remotes.values()) {
+    for (const [rid, r] of remotes) {
       if (r.tx === undefined) continue;
       const age = Math.min((performance.now() - r.t0) / 1000, 0.3);
       const gx = r.tx + (r.vx || 0) * age, gz = r.tz + (r.vz || 0) * age;
@@ -125,6 +125,8 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
       r.a.root.visible = view.others !== false;
       r.a.root.position.set(r.cx, r.cy, r.cz);
       r.a.root.rotation.y = r.cr;
+      const seat = api.seatHook ? api.seatHook(rid) : null;   // 바나나보트에 같이 탄 사람은 보트 자리에 앉혀요
+      if (seat) { r.a.root.position.copy(seat.pos); r.a.root.rotation.set(0, seat.yaw, seat.roll || 0, 'YXZ'); r.cx = seat.pos.x; r.cy = seat.pos.y; r.cz = seat.pos.z; r.mode = 'sit'; }
       const known = ['idle', 'walk', 'run', 'jump', 'swim', 'sit', 'lie', 'cheer', 'wave', 'hit', 'fall', 'getup', 'surf'];
       const ud = r.a.eatSlot.userData;
       const eat = r.eat ? { kind: EAT_KINDS[r.eat[0]] || 'hold', k: r.eat[1], place: r.eat[2] || 0 } : null;
@@ -203,5 +205,6 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
   }
   const send = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
   const sendBoat = (b) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'b', b })); };
-  return { update, flags, sendBoat, send, onHit: (h) => hitHandlers.push(h), onDraw: (h) => drawHandlers.push(h), onMeteor: (h) => meteorHandlers.push(h), onFirework: (h) => fwHandlers.push(h), get vball() { return vball; }, get fire() { return fire; }, get boat() { return boat; }, get myId() { return myId; }, raw: (id) => remotes.get(id)?.raw || null, get online() { return !!ws && ws.readyState === 1; }, get count() { return remotes.size + 1; }, remotes };
+  const api = { update, flags, sendBoat, send, onHit: (h) => hitHandlers.push(h), onDraw: (h) => drawHandlers.push(h), onMeteor: (h) => meteorHandlers.push(h), onFirework: (h) => fwHandlers.push(h), get vball() { return vball; }, get fire() { return fire; }, get boat() { return boat; }, get myId() { return myId; }, raw: (id) => remotes.get(id)?.raw || null, get online() { return !!ws && ws.readyState === 1; }, get count() { return remotes.size + 1; }, remotes, seatHook: null };
+  return api;
 }
