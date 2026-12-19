@@ -76,19 +76,26 @@ void main(){
 }`;
 
 function cloudTexture() {
+  // 가장자리가 잘리지 않고 층 진 무늬(밴딩)·점이 생기지 않도록 부드러운 구름 한 장을 그려요 (무작위 없음)
+  const W = 512, H = 256;
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 128;
+  c.width = W; c.height = H;
   const g = c.getContext('2d');
-  for (let i = 0; i < 16; i++) {
-    const x = 50 + Math.random() * 156, y = 50 + Math.random() * 30, r = 22 + Math.random() * 30;
+  const puffs = [[0.30, 0.60, 0.17], [0.42, 0.50, 0.21], [0.55, 0.46, 0.23], [0.67, 0.54, 0.19], [0.77, 0.62, 0.14], [0.50, 0.64, 0.20], [0.36, 0.66, 0.13], [0.64, 0.66, 0.14]];
+  for (const [px, py, pr] of puffs) {
+    const x = px * W, y = py * H, r = pr * W * 0.5;
     const grd = g.createRadialGradient(x, y, 0, x, y, r);
-    grd.addColorStop(0, 'rgba(255,255,255,0.55)');
-    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    for (let i = 0; i <= 8; i++) {   // 부드러운 감쇠(smoothstep)
+      const u = i / 8, a = 0.5 * (1 - u * u * (3 - 2 * u));
+      grd.addColorStop(u, `rgba(255,255,255,${a.toFixed(3)})`);
+    }
     g.fillStyle = grd;
-    g.fillRect(0, 0, 256, 128);
+    g.fillRect(x - r, y - r, r * 2, r * 2);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.generateMipmaps = false;
+  t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
   return t;
 }
 
@@ -126,7 +133,7 @@ export function createSky(scene, renderer, water) {
   const cloudTex = cloudTexture();
   const clouds = [];
   for (let i = 0; i < 14; i++) {
-    const m = new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false, opacity: 0.85 });
+    const m = new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false, opacity: 0.95 });
     const s = new THREE.Sprite(m);
     const sc = 90 + Math.random() * 120;
     s.scale.set(sc * 2, sc, 1);
@@ -170,7 +177,7 @@ export function createSky(scene, renderer, water) {
     skyMat.uniforms.uNight.value = night;
     dome.position.copy(camPos);
     stars.position.copy(camPos);
-    starMat.opacity = THREE.MathUtils.clamp((night - 0.25) / 0.6, 0, 1);
+    starMat.opacity = THREE.MathUtils.clamp((night - 0.45) / 0.5, 0, 1);
 
     // 조명
     const dayK = THREE.MathUtils.smoothstep(e, -0.04, 0.3);
@@ -202,7 +209,7 @@ export function createSky(scene, renderer, water) {
       c.position.x += c.userData.v * 0.016;
       if (c.position.x > 380) c.position.x = -380;
       c.material.color.copy(hor).lerp(new THREE.Color(0xffffff), 0.55 * (1 - night)).multiplyScalar(0.35 + 0.65 * (1 - night * 0.8));
-      c.material.opacity = 0.85 - night * 0.45;
+      c.material.opacity = 0.95 - night * 0.5;
     }
   }
 
