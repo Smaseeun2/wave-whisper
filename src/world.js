@@ -1,5 +1,6 @@
 // 해수욕장의 소품들: 코트, 대여소, 모닥불, 발사대, 부표, 야자수, 가로등, 갈매기, 게, 비치볼, 비치체어/타올
 import { makeShell } from './shell.js';
+import { makeGull, flapGull } from './gull.js';
 import * as THREE from 'three';
 import { heightAt, SWIM_FREE, SWIM_TUBE } from './terrain.js';
 import { SHAPES, genPoints, iconCanvas } from './shapes.js';
@@ -721,14 +722,8 @@ export function buildWorld(scene, fx) {
   // ── 갈매기 (낮에만) ──
   const gulls = [];
   for (let i = 0; i < 6; i++) {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), MAT.white); body.scale.set(1, 0.7, 1.9);
-    const wingGeo = new THREE.PlaneGeometry(0.9, 0.28);
-    const wl = new THREE.Mesh(wingGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide })); wl.position.x = -0.5;
-    const wr = wl.clone(); wr.position.x = 0.5;
-    const wlg = new THREE.Group(); wlg.add(wl); const wrg = new THREE.Group(); wrg.add(wr);
-    g.add(body, wlg, wrg);
-    g.userData = { r: rnd(20, 55), cx: rnd(-50, 50), cz: rnd(-10, 5), h: rnd(9, 22), sp: rnd(0.12, 0.25), ph: rnd(0, 6.28), wl: wlg, wr: wrg };
+    const g = makeGull(); g.scale.setScalar(1.6);
+    g.userData.r = rnd(20, 55); g.userData.cx = rnd(-50, 50); g.userData.cz = rnd(-10, 5); g.userData.h = rnd(9, 22); g.userData.sp = rnd(0.12, 0.25); g.userData.ph = rnd(0, 6.28);
     gulls.push(g); group.add(g);
   }
 
@@ -1215,9 +1210,9 @@ export function buildWorld(scene, fx) {
       const u = g.userData;
       const a = time * u.sp + u.ph;
       g.position.set(u.cx + Math.cos(a) * u.r, u.h + Math.sin(time * 0.7 + u.ph) * 1.5, u.cz + Math.sin(a) * u.r * 0.6);
-      g.rotation.y = -a - Math.PI / 2;
-      const flap = Math.sin(time * 6 + u.ph) * 0.6;
-      u.wl.rotation.z = flap; u.wr.rotation.z = -flap;
+      g.rotation.y = Math.atan2(-Math.sin(a) * u.r, Math.cos(a) * u.r * 0.6);   // 진행 방향을 봐요
+      g.rotation.z = Math.cos(a) * 0.15;
+      flapGull(g, time * 6 + u.ph, 0.55);
       g.visible = night < 0.6;
     }
     // 게

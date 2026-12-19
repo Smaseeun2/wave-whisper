@@ -1,6 +1,7 @@
 // 해변 가게(뒤쪽): 돗자리(S/M/L, 10분) · 콜라 · 컵라면(광고 보고 받기) + 파라솔 플라스틱 식탁·의자.
 // 컵라면은 돗자리나 플라스틱 식탁 의자에 "앉은 다음" 먹을 수 있어요. (젓가락으로 면 먹기 / 컵 들고 국물 마시기 — 다 먹으면 컵이 사라져요)
 import * as THREE from 'three';
+import { makeGull, flapGull, makeShrimpStick } from './gull.js';
 import { heightAt } from './terrain.js';
 import { createAnimal } from './animal.js';
 import { sign, inMiniZone } from './world.js';
@@ -157,7 +158,7 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
   });
 
   // ───────── 돗자리 (빌려서 펼침) ─────────
-  const inv = { rolled: null, mat: null, cola: 0, cups: 0, cur: null };   // cur: 먹다 만 컵 {noodles, broth}
+  const inv = { rolled: null, mat: null, cola: 0, cups: 0, cur: null, shrimp: 0 };   // cur: 먹다 만 컵 {noodles, broth}
   let matObj = null;
   function slotsFor(kind, cx, cz, yaw) {
     const K = MAT_KINDS[kind], n = K.max, out = [];
@@ -266,7 +267,8 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
     { id: 'matM', icon: '🧺', name: '돗자리 M', desc: '최대 5명 · 10분 대여', kind: 'M' },
     { id: 'matL', icon: '🧺', name: '돗자리 L', desc: '최대 10명 · 10분 대여', kind: 'L' },
     { id: 'cola', icon: '🥤', name: '콜라', desc: '시원하게 한 캔' },
-    { id: 'cup', icon: '🍜', name: '컵라면', desc: '돗자리나 식탁에 앉아서 먹어요' }
+    { id: 'cup', icon: '🍜', name: '컵라면', desc: '돗자리나 식탁에 앉아서 먹어요' },
+    { id: 'shrimp', icon: '🍤', name: '새우과자', desc: '10개 · 들고 있으면 갈매기가 노려요' }
   ];
   function closeShop() { shopEl.hidden = true; setLock(false); }
   function openShop() {
@@ -278,6 +280,7 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
       let st = '광고 보고 받기';
       if (isMat && have) st = '이미 빌렸어요';
       else if (it.id === 'cola' && inv.cola) st = `보유 ${inv.cola} · 하나 더`;
+      else if (it.id === 'shrimp' && inv.shrimp) st = `보유 ${inv.shrimp} · 더 받기`;
       else if (it.id === 'cup' && (inv.cups || inv.cur)) st = `보유 ${inv.cups + (inv.cur ? 1 : 0)} · 하나 더`;
       b.classList.toggle('on', !!have);
       b.innerHTML = `<span class="ic">${it.icon}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="st">${st}</span>`;
@@ -295,6 +298,7 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
     if (!ok) { toast('광고를 끝까지 보면 받을 수 있어요', 1800); return; }
     sound.ding?.();
     if (it.kind) { inv.rolled = it.kind; toast(`🧺 ${it.kind} 돗자리를 받았어요! 모래사장에서 펼쳐 보세요 (펼치면 10분)`, 3600); }
+    else if (it.id === 'shrimp') { inv.shrimp += 10; toast('🍤 새우과자 10개를 받았어요! 하나 들어 보세요 (갈매기 조심!)', 3400); }
     else if (it.id === 'cola') { inv.cola++; toast('🥤 콜라를 받았어요! (아무 데서나 마실 수 있어요)', 2800); }
     else { inv.cups++; toast('🍜 컵라면을 샀어요! 돗자리나 식탁에 앉아서 먹어요', 3400); }
   }
@@ -326,7 +330,51 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
     panel.hidden = !eat.on;
   }
 
+  // ───────── 새우과자 + 갈매기 도둑 ─────────
+  const snack = { held: false, mesh: null, wait: 0 };
+  const thief = { st: 'none', g: null, t: 0, stick: null };
+  const hv = new THREE.Vector3(), hv2 = new THREE.Vector3();
+  function holdSnack() {
+    if (snack.held || inv.shrimp <= 0) return;
+    snack.held = true; snack.wait = 3.5 + Math.random() * 4.5;
+    if (!snack.mesh) { snack.mesh = makeShrimpStick(); snack.mesh.position.set(0.03, 0.03, 0.06); snack.mesh.rotation.set(0, 0.5, 0.3); snack.mesh.scale.setScalar(1.4); }
+    avatar.holdSlot.add(snack.mesh); snack.mesh.visible = true; sound.pickup?.();
+  }
+  function putSnack() { snack.held = false; snack.mesh?.removeFromParent(); if (thief.st === 'in') thief.st = 'out'; }
+  function startThief() {
+    if (!thief.g) { thief.g = makeGull(); thief.g.scale.setScalar(1.7); world.group.add(thief.g); }
+    const a = Math.random() * Math.PI * 2;
+    thief.g.position.set(player.pos.x + Math.cos(a) * 36, 15, player.pos.z + Math.sin(a) * 36);
+    thief.g.visible = true; thief.st = 'in'; thief.t = 0; thief.dir = new THREE.Vector3();
+    sound.gull?.();
+  }
+  function snackStep(dt, time) {
+    if (snack.held && !isNight() && thief.st === 'none') { snack.wait -= dt; if (snack.wait <= 0) startThief(); }
+    const g = thief.g; if (!g || thief.st === 'none') return;
+    thief.t += dt; const u = g.userData;
+    if (thief.st === 'in') {
+      avatar.holdSlot.getWorldPosition(hv); hv.y += 0.05;
+      hv2.copy(hv).sub(g.position); const d = hv2.length();
+      const near = Math.min(1, d / 18), sp = 9 + 8 * near;
+      hv2.normalize(); g.position.addScaledVector(hv2, Math.min(d, sp * dt)); thief.dir.copy(hv2);
+      g.rotation.y = Math.atan2(hv2.x, hv2.z); g.rotation.x = -Math.asin(THREE.MathUtils.clamp(hv2.y, -0.8, 0.8)) * 0.8;
+      flapGull(g, time * 12, 0.7); u.neck.rotation.x = 0.25;
+      if (d < 0.75 && snack.held) {                                      // 낚아채기!
+        const st = snack.mesh; putSnack(); inv.shrimp = Math.max(0, inv.shrimp - 1);
+        const bp = u.beakPos; st.position.set(bp.x, bp.y - 0.03, bp.z - 0.06); st.rotation.set(0, Math.PI / 2, 0); st.scale.setScalar(1.0); u.body.add(st); thief.stick = st;
+        thief.st = 'out'; thief.t = 0; thief.dir.set(Math.sin(g.rotation.y) * 0.6, 0.8, Math.cos(g.rotation.y) * 0.6).normalize();
+        toast(`🐦 갈매기가 새우과자를 낚아채 갔어요! (남은 과자 ${inv.shrimp}개)`, 2800); sound.whoosh?.(); fx.sparkle(hv.clone(), new THREE.Color(0xffffff), 8);
+      }
+      if (thief.t > 25) { thief.st = 'out'; thief.t = 0; }
+    } else {
+      g.position.addScaledVector(thief.dir, 12 * dt); thief.dir.y = Math.min(0.9, thief.dir.y + dt * 0.1);
+      g.rotation.y = Math.atan2(thief.dir.x, thief.dir.z); g.rotation.x = -0.35;
+      flapGull(g, time * 11, 0.65); u.neck.rotation.x = 0;
+      if (thief.t > 4.5) { g.visible = false; thief.st = 'none'; if (thief.stick) { thief.stick.removeFromParent(); thief.stick = null; } g.rotation.x = 0; }
+    }
+  }
   function update(dt, time) {
+    snackStep(dt, time);
     // 돗자리 시간
     if (matObj) {
       if (Date.now() >= matObj.until) {
@@ -361,6 +409,9 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
     const es = eatSeat();
     if (es && !eat.on && (inv.cups > 0 || inv.cur)) out.push({ score: -0.6, label: inv.cur ? '🍜 컵라면 이어서 먹기' : '🍜 컵라면 먹기', enabled: true, run: startEating });
     else if (!es && (inv.cups > 0 || inv.cur) && !player.rest) { const dtbl = Math.min(...tables.map((t) => Math.hypot(px - t.x, pz - t.z)), 99); if (dtbl < 2.6) out.push({ score: 0.55, label: '🍜 컵라면은 의자나 돗자리에 앉아서 먹어요', enabled: false, run: () => {} }); }
+    // 새우과자 들기 / 내려놓기
+    if (snack.held) out.push({ score: 0.94, label: '🍤 새우과자 내려놓기', enabled: true, run: putSnack });
+    else if (inv.shrimp > 0 && !eat.on) out.push({ score: 0.95, label: `🍤 새우과자 들기 (${inv.shrimp}개)`, enabled: !busy || !!player.rest, run: holdSnack });
     // 콜라 마시기(어디서나)
     if (inv.cola > 0 && !eat.act && !eat.on) out.push({ score: 0.97, label: '🥤 콜라 마시기', enabled: !busy || !!player.rest, run: () => { act('cola'); } });
     return out;
@@ -377,5 +428,5 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
   world.shop = { x: SHOP.x, z: SHOP.z, chairs, tables };
   update(0.016, 0);
   function cancelCola() { if (eat.act && eat.act.kind === 'cola') { eat.act = null; ud.can.visible = false; } }
-  return { update, cands, key, eatState, cancelCola, get eating() { return eat.on; }, get colaActive() { return !!(eat.act && eat.act.kind === 'cola'); }, inv, seats: () => world.extraSeats(), openShop, spreadMat, startEating, act };
+  return { update, cands, key, eatState, cancelCola, get eating() { return eat.on; }, get snackHeld() { return snack.held; }, debugSnack() { snack.wait = 0.1; }, get colaActive() { return !!(eat.act && eat.act.kind === 'cola'); }, inv, seats: () => world.extraSeats(), openShop, spreadMat, startEating, act };
 }
