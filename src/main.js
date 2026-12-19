@@ -1046,9 +1046,9 @@ async function main() {
   const swayNow = () => (npcs.guitarist.playing && Math.hypot(player.pos.x - npcs.guitarist.pos.x, player.pos.z - npcs.guitarist.pos.z) < 14 ? 1 : 0);
   let lastDepthWade = 0;
   // ── 구조대: 튜브 없이 부표를 넘으면 안전요원이 쏜살같이 와서 모래사장으로 데려다 줌 ──
-  const lg = createAnimal({ fur: 0xd9a066 });
-  lg.root.visible = false; scene.add(lg.root);
-  {
+  function makeGuard() {
+    const lg = createAnimal({ fur: 0xd9a066 });
+    lg.root.visible = false; scene.add(lg.root);
     const board = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.09, 2.0), new THREE.MeshStandardMaterial({ color: 0xe5312f, roughness: 0.4 }));
     board.position.set(0, 0.0, 0.1);
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.095, 2.01), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })); stripe.position.copy(board.position);
@@ -1056,7 +1056,9 @@ async function main() {
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xe5312f, roughness: 0.5 })); cap.position.set(0, 0.99, 0.02);
     const bd = new THREE.Group(); bd.add(board, stripe); board.position.z = 0; stripe.position.z = 0; bd.position.z = 0.1; lg.board = bd;
     lg.root.add(bd, vest, cap);
+    return lg;
   }
+  const lg = makeGuard();
   const rescue = { phase: 'none', home: new THREE.Vector3(56, 0, 5) };
   function startRescue() {
     player.escort = 'rescue'; rescue.phase = 'come';
@@ -1442,7 +1444,7 @@ async function main() {
   const camPos = camera.position;
   window.addEventListener('visibilitychange', () => { last = performance.now(); });
 
-  const net = createNet({ scene, avatar, myName, getMode: () => netMode, getRoom: wantedRoom, onRoom: (r) => { if (entered) ui.toast(r === 'night' ? '🌙 밤 서버로 옮겨 왔어요' : '☀️ 낮 서버로 옮겨 왔어요', 3200); } });
+  const net = createNet({ scene, avatar, myName, makeGuard, getMode: () => netMode, getRoom: wantedRoom, onRoom: (r) => { if (entered) ui.toast(r === 'night' ? '🌙 밤 서버로 옮겨 왔어요' : '☀️ 낮 서버로 옮겨 왔어요', 3200); } });
 
   world.swingRemoteUsed = () => { for (const r of net.remotes.values()) if (r.mode === 'sit' && Math.hypot(r.cx - SWING.x, r.cz - SWING.z) < 2.5) return true; return false; };
 
@@ -1472,7 +1474,7 @@ async function main() {
 
     fishing.update(dt, time);
     showerStep(dt); showers.update(dt, time, showerBusy());
-    net.flags.sh = player.shower ? player.shower.i + 1 : 0; net.flags.md = player.trips >= 5 ? 1 : 0;
+    net.flags.rs = player.escort === 'rescue' ? (rescue.phase === 'carry' ? 2 : 1) : 0; net.flags.sh = player.shower ? player.shower.i + 1 : 0; net.flags.md = player.trips >= 5 ? 1 : 0;
     if (entered) stepPlayer(dt, time);
     else { avatar.root.position.set(player.pos.x, heightAt(player.pos.x, player.pos.z), player.pos.z); avatar.root.rotation.y = player.yaw; avatar.update(dt, { mode: 'idle', speed: 0, t: time }); }
 
@@ -1496,6 +1498,7 @@ async function main() {
       if (!wasBB) camTouchT = 0;
       if (camTouchT > 0) camTouchT -= dt; else cam.yaw = lerpAngle(cam.yaw, bb.camYaw, 1 - Math.exp(-2.4 * dt));
     }
+    if (bb.active) cam.pitch = Math.max(cam.pitch, 0.45);   // 폰에서 시야가 점점 내려가 친구들이 안 보이는 문제 방지
     wasBB = bb.active;
     updateSurfBoard(dt, time);
     for (const s of [...world.photo.seats, ...(world.extraSeats ? world.extraSeats() : [])]) s.player = player.rest?.spot === s;

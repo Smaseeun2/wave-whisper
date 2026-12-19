@@ -8,9 +8,25 @@ import { makeCup, makeSticks, makeCan, makeMatMesh } from './food.js';
 const clamp1 = (v) => Math.max(-32, Math.min(32, v));
 const EAT_KINDS = ['hold', 'noodle', 'sip', 'cola'];
 
-export function createNet({ scene, avatar, myName, getMode, getRoom, onRoom }) {
+export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, onRoom }) {
+  const HOME = { x: 56, z: 5 };
+  function dropRemote(r) { scene.remove(r.a.root); if (r.mat) scene.remove(r.mat); if (r.guard) { scene.remove(r.guard.root); r.guard = null; } }
+  // 다른 사람을 구하러 오는 안전요원: 여러 명이 동시에 구조돼도 각자 한 마리씩
+  function guardStep(r, dt, time) {
+    const rs = (r.raw && r.raw.rs) || 0;
+    if (!rs && !r.guard) return;
+    if (!r.guard) { r.guard = makeGuard(); r.guard.root.position.set(HOME.x, 0, HOME.z); r.guard.root.visible = true; }
+    const g = r.guard, L = g.root.position; let yaw = g.root.rotation.y;
+    const go = (tx, tz, sp) => { const dx = tx - L.x, dz = tz - L.z, dd = Math.hypot(dx, dz); if (dd > 0.001) { const st = Math.min(sp * dt, dd); L.x += dx / dd * st; L.z += dz / dd * st; yaw = Math.atan2(dx, dz); } return dd; };
+    if (rs === 1) go(r.cx, r.cz - 0.4, 18);
+    else if (rs === 2) { L.x = r.cx; L.z = r.cz - 0.4; yaw = 0; }
+    else if (go(HOME.x, HOME.z, 18) < 0.6) { scene.remove(g.root); r.guard = null; return; }
+    g.board.position.z = rs === 2 ? 0.9 : 0.1;
+    L.y = L.z < 0 ? 0.03 + Math.sin(time * 5) * 0.02 : heightAt(L.x, L.z);
+    g.root.rotation.y = yaw; g.update(dt, { mode: 'idle', speed: 0, t: time });
+  }
   const remotes = new Map();   // id → { a, tx,ty,tz,tr, mode, speed, name, fur }
-  const flags = { bj: 0, br: 0, bo: 0, md: 0, sh: 0 };
+  const flags = { rs: 0, bj: 0, br: 0, bo: 0, md: 0, sh: 0 };
   let vball = null, fire = { lit: false, n: 0 };
   const hitHandlers = [], drawHandlers = [];
   let boat = null, ws = null, myId = null, retry = 0, sendT = 0, closed = false;
@@ -60,11 +76,11 @@ export function createNet({ scene, avatar, myName, getMode, getRoom, onRoom }) {
         }
         r.tx = p.x; r.ty = p.y; r.tz = p.z; r.tr = p.r; r.mode = p.m; r.speed = p.s; r.tube = !!p.tb; r.raw = p; r.eat = p.e || null; r.cup = p.c || null;
       }
-      for (const [id, r] of remotes) if (!seen.has(id)) { scene.remove(r.a.root); if (r.mat) scene.remove(r.mat); remotes.delete(id); }
+      for (const [id, r] of remotes) if (!seen.has(id)) { dropRemote(r); remotes.delete(id); }
       setCount();
     };
     ws.onclose = () => {
-      for (const r of remotes.values()) { scene.remove(r.a.root); if (r.mat) scene.remove(r.mat); }
+      for (const r of remotes.values()) { dropRemote(r); }
       remotes.clear(); setCount(); myId = null;
       if (!closed) setTimeout(connect, Math.min(15000, 1500 * ++retry));
     };
@@ -80,7 +96,7 @@ export function createNet({ scene, avatar, myName, getMode, getRoom, onRoom }) {
       if (getRoom && ws && room && getRoom() !== room) {
         const next = getRoom();
         const w = ws; ws = null; w.onclose = null; w.close();
-        for (const r of remotes.values()) { scene.remove(r.a.root); if (r.mat) scene.remove(r.mat); }
+        for (const r of remotes.values()) { dropRemote(r); }
         remotes.clear(); boat = null; vball = null; fire = { lit: false, n: 0 }; myId = null; retry = 0;
         connect(); if (onRoom) onRoom(next);
       }
@@ -90,7 +106,7 @@ export function createNet({ scene, avatar, myName, getMode, getRoom, onRoom }) {
     if (entered && sendT <= 0 && ws && ws.readyState === 1) {
       sendT = 0.1;
       const p = avatar.root.position, st = getMode();
-      ws.send(JSON.stringify({ t: 's', n: myName, f: avatar.fur.getHex(), x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +avatar.root.rotation.y.toFixed(3), m: st.mode, s: +st.speed.toFixed(2), tb: st.tube ? 1 : 0, ac: avatar.getAccessories(), mt: st.mat || 0, bj: flags.bj, br: flags.br, bo: flags.bo, md: flags.md, sh: flags.sh, e: st.eat ? [EAT_KINDS.indexOf(st.eat.kind), +(st.eat.k || 0).toFixed(2)] : 0, c: st.cup ? [st.cup[0], +st.cup[1].toFixed(2)] : 0 }));
+      ws.send(JSON.stringify({ t: 's', n: myName, f: avatar.fur.getHex(), x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +avatar.root.rotation.y.toFixed(3), m: st.mode, s: +st.speed.toFixed(2), tb: st.tube ? 1 : 0, ac: avatar.getAccessories(), mt: st.mat || 0, bj: flags.bj, br: flags.br, bo: flags.bo, md: flags.md, sh: flags.sh, rs: flags.rs, e: st.eat ? [EAT_KINDS.indexOf(st.eat.kind), +(st.eat.k || 0).toFixed(2)] : 0, c: st.cup ? [st.cup[0], +st.cup[1].toFixed(2)] : 0 }));
     }
     // 다른 접속자 부드럽게 따라가기
     const k = 1 - Math.exp(-dt * 12);
@@ -109,6 +125,7 @@ export function createNet({ scene, avatar, myName, getMode, getRoom, onRoom }) {
       ud.cup.visible = !!eat && eat.kind !== 'cola'; ud.sticks.visible = ud.cup.visible; ud.can.visible = !!eat && eat.kind === 'cola';
       if (r.cup && ud.cup.visible) ud.cup.userData.setLevel(r.cup[0], r.cup[1]);
       r.a.update(dt, { mode: known.includes(r.mode) ? r.mode : 'idle', speed: r.speed, t: time, eat, wash: !!r.raw?.sh });
+      guardStep(r, dt, time);
       r.a.setTube(r.tube);
       r.a.setMud(r.raw && r.raw.md ? 1 : 0);
       const acs = (r.raw && r.raw.ac) || [], key = acs.join(',');

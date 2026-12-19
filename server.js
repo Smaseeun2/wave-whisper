@@ -97,7 +97,7 @@ wss.on('connection', (ws, req) => {
       e: Array.isArray(m.e) ? [num(m.e[0], 0, 3) | 0, num(m.e[1], 0, 1)] : 0,
       c: Array.isArray(m.c) ? [num(m.c[0], 0, 6) | 0, num(m.c[1], 0, 1)] : 0,
       bj: m.bj ? 1 : 0, br: m.br ? 1 : 0, bo: m.bo ? 1 : 0,
-      md: m.md ? 1 : 0, sh: num(m.sh, 0, 3) | 0,
+      md: m.md ? 1 : 0, rs: num(m.rs, 0, 2) | 0, sh: num(m.sh, 0, 3) | 0,
       ac: Array.isArray(m.ac) ? m.ac.filter((x) => ACC.has(x)).slice(0, 6) : [],
       mt: Array.isArray(m.mt) ? [num(m.mt[0], 0, 2) | 0, num(m.mt[1], -200, 200), num(m.mt[2], -200, 200)] : 0
     });
