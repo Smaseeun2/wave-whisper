@@ -1516,7 +1516,7 @@ async function main() {
       player.seaT = (player.seaT || 0) + dt;
       const m0 = player.trips >= 2 ? 1 : player.trips * 0.3;
       avatar.setMud(Math.max(0, m0 * (1 - player.seaT / 3)));
-      if (player.seaT >= 3) { player.trips = 0; player.seaT = 0; avatar.setMud(0); ui.toast('바닷물에 흙이 씻겨 내려갔어요', 2400); }
+      if (player.seaT >= 3) { player.trips = 0; player.seaT = 0; avatar.setMud(0); }
     } else if (player.seaT) player.seaT = 0;
     showerStep(dt); showers.update(dt, time, showerBusy());
     net.flags.rs = player.escort === 'rescue' ? (rescue.phase === 'carry' ? 2 : 1) : 0; net.flags.sh = player.shower ? player.shower.i + 1 : 0; net.flags.md = player.trips >= 2 ? 1 : 0;
