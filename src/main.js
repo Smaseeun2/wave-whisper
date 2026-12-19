@@ -1786,7 +1786,7 @@ async function main() {
   startStatus.textContent = `준비 완료 · 내 자리: ${spotKind === 'chair' ? '비치체어' : '비치타올'}`;
   enterBtn.disabled = false; enterBtn.focus(); window.__loadDone?.();
 
-  window.beach = {
+  window.beach = { renderer,
     net, vg, fishing, drawBegin, drawAdd, drawEnd, drawRelease, remoteDraws, player, world, sky, vb, npcs, cam, avatar, scene, camera, spotPos, spotKind,
     teleport(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) player.yaw = yaw; player.vel.set(0, 0, 0); },
     enter() { audio.initAudio(); audio.resumeAudio(); enterNow(); },

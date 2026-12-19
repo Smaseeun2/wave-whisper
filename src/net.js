@@ -96,7 +96,9 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
   }
   connect();
 
+  const FAR2 = 60 * 60, MID2 = 28 * 28; let frameN = 0, skipSeq = 0;
   function update(dt, time, entered) {
+    frameN++;
     // 서버(낮/밤)가 바뀌어야 하면 옮겨 가요 (자동 모드에서는 일몰·일출 때 저절로 바뀜)
     roomCheckT -= dt;
     if (roomCheckT <= 0) {
@@ -129,16 +131,21 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
       r.a.root.rotation.y = r.cr;
       const seat = api.seatHook ? api.seatHook(rid) : null;   // 바나나보트에 같이 탄 사람은 보트 자리에 앉혀요
       if (seat) { r.a.root.position.copy(seat.pos); r.a.root.rotation.set(0, seat.yaw, seat.roll || 0, 'YXZ'); r.cx = seat.pos.x; r.cy = seat.pos.y; r.cz = seat.pos.z; r.mode = 'sit'; }
+      // 접속자가 많아도 끊기지 않게: 멀리 있는 친구는 숨기고, 중간 거리는 동작 갱신을 절반으로 줄여요
+      let rdt = dt;
+      { const me = avatar.root.position, ddx = r.cx - me.x, ddz = r.cz - me.z, dd2 = ddx * ddx + ddz * ddz;
+        if (dd2 > FAR2 && !seat) { r.a.root.visible = false; r.accDt = 0; continue; }
+        if (dd2 > MID2 && !seat) { r.accDt = (r.accDt || 0) + dt; if ((frameN + (r.skip = r.skip ?? (skipSeq++ & 1))) & 1) continue; rdt = r.accDt; r.accDt = 0; } else r.accDt = 0; }
       const known = ['idle', 'walk', 'run', 'jump', 'swim', 'sit', 'lie', 'cheer', 'wave', 'hit', 'fall', 'getup', 'surf'];
       const ud = r.a.eatSlot.userData;
       const eat = r.eat ? { kind: EAT_KINDS[r.eat[0]] || 'hold', k: r.eat[1], place: r.eat[2] || 0 } : null;
       ud.cup.visible = !!eat && eat.kind !== 'cola'; ud.sticks.visible = ud.cup.visible; ud.can.visible = !!eat && eat.kind === 'cola';
       if (r.cup && ud.cup.visible) ud.cup.userData.setLevel(r.cup[0], r.cup[1]);
-      r.a.update(dt, { mode: known.includes(r.mode) ? r.mode : 'idle', speed: r.speed, t: time, eat, wash: !!r.raw?.sh, shellTap: !!r.raw?.sc, sparkler: r.raw?.hd === 5, board: r.raw?.hd === 1, snack: r.raw?.hd === 10, snackEat: r.raw?.hd === 10 && r.raw?.hs === 1, carry: [3, 6, 7, 8, 9].includes(r.raw?.hd || 0) });
+      r.a.update(rdt, { mode: known.includes(r.mode) ? r.mode : 'idle', speed: r.speed, t: time, eat, wash: !!r.raw?.sh, shellTap: !!r.raw?.sc, sparkler: r.raw?.hd === 5, board: r.raw?.hd === 1, snack: r.raw?.hd === 10, snackEat: r.raw?.hd === 10 && r.raw?.hs === 1, carry: [3, 6, 7, 8, 9].includes(r.raw?.hd || 0) });
       shellProps(r, !!r.raw?.sc, time);
       heldProps(r, r.raw?.hd || 0, r.raw?.hs || 0, r.raw?.fn || '', r.raw?.fk || 0, time);
       { const sy = r.raw?.sy || ''; if (sy !== r.syKey) { r.syKey = sy; if (sy) r.a.say(sy, 3); } }
-      guardStep(r, dt, time);
+      guardStep(r, rdt, time);
       r.a.setTube(r.tube);
       r.a.setMud(r.raw && r.raw.md ? 1 : 0);
       const acs = (r.raw && r.raw.ac) || [], key = acs.join(',');

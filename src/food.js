@@ -1,7 +1,7 @@
 // 해변 가게(뒤쪽): 돗자리(S/M/L, 10분) · 콜라 · 컵라면(광고 보고 받기) + 파라솔 플라스틱 식탁·의자.
 // 컵라면은 돗자리나 플라스틱 식탁 의자에 "앉은 다음" 먹을 수 있어요. (젓가락으로 면 먹기 / 컵 들고 국물 마시기 — 다 먹으면 컵이 사라져요)
 import * as THREE from 'three';
-import { makeGull, flapGull, makeShrimpStick, makeSnackBag } from './gull.js';
+import { makeGull, flapGull, foldGull, makeShrimpStick, makeSnackBag } from './gull.js';
 import { heightAt } from './terrain.js';
 import { createAnimal } from './animal.js';
 import { sign, inMiniZone } from './world.js';
@@ -397,7 +397,7 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
       } else {
         g.position.set(tx, ty, tz); g.rotation.x = 0;
         g.rotation.y = Math.atan2(player.pos.x - tx, player.pos.z - tz);              // 사용자를 쳐다봐요
-        flapGull(g, -Math.PI / 2, 1.2); u.legs.visible = true;                          // 날개 접기
+        foldGull(g);                                                                // 날개 접기
         u.neck.rotation.z = Math.sin(thief.t * 2.2) * 0.22; u.neck.rotation.x = 0.05 + Math.max(0, Math.sin(thief.t * 5)) * 0.12;   // 갸웃갸웃
         if (thief.t > 2.4) {                                                           // 다시 날아가요
           thief.st = 'out'; thief.t = 0; u.neck.rotation.z = 0; sound.gull?.();

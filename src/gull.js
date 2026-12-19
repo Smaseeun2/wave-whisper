@@ -55,6 +55,7 @@ export function makeGull() {
 // 날갯짓: k = 날개 위치(라디안), 바깥마디는 조금 늦게 따라 움직여요
 export function flapGull(g, ph, amp = 0.6, tuck = false) {
   const u = g.userData, f = Math.sin(ph) * amp;
+  u.wl.rotation.y = 0; u.wr.rotation.y = 0; u.wl.scale.setScalar(1); u.wr.scale.setScalar(1); u.wlo.rotation.y = 0; u.wro.rotation.y = 0;   // 접었던 날개 펴기
   u.wl.rotation.z = f; u.wr.rotation.z = -f;
   u.wlo.rotation.z = f * 0.7 + Math.sin(ph - 0.8) * 0.25; u.wro.rotation.z = -(f * 0.7 + Math.sin(ph - 0.8) * 0.25);
   u.legs.visible = !tuck; u.legs.position.set(0, tuck ? 0.1 : 0, 0);
@@ -80,4 +81,13 @@ export function makeSnackBag() {
   const dot = new THREE.Mesh(new THREE.CircleGeometry(0.03, 10), M(0xf08a2c, 0.6)); dot.position.set(0, 0, 0.033); g.add(dot);
   const label2 = label.clone(); label2.rotation.y = Math.PI; label2.position.z = -0.031; g.add(label2);
   return g;
+}
+
+// 땅에 앉아 있을 때: 날개를 몸 옆에 뒤쪽으로 접어요 (바깥 마디는 안쪽으로 한 번 더 꺾어요)
+export function foldGull(g) {
+  const u = g.userData;
+  u.wl.rotation.set(0.0, -Math.PI / 2, 0.55); u.wr.rotation.set(0.0, Math.PI / 2, -0.55);   // 날개 끝이 꼬리 쪽으로, 몸 옆면을 따라 살짝 아래로
+  u.wl.scale.setScalar(0.72); u.wr.scale.setScalar(0.72);
+  u.wlo.rotation.set(0, 0.5, 0); u.wro.rotation.set(0, -0.5, 0);
+  u.legs.visible = true; u.legs.position.set(0, 0, 0);
 }
