@@ -321,7 +321,7 @@ async function main() {
     if (e.code === 'Escape' && bb.escape()) return;
     if (e.code === 'Escape' && pz.on) { cancelPhoto(); return; }
     if (mg.freeze) { if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); mg.press(); } return; }
-    if (e.code === 'KeyF' && player.rest) { toggleFP(); return; }
+    if (e.code === 'KeyF' && (player.rest || bb.active)) { toggleFP(); return; }
     if (e.code === 'KeyE' || e.code === 'Enter') { runInteraction(); return; }
     if (e.code === 'KeyC') { toggleSky(); return; }
     if (e.code === 'KeyP') { captureReq = true; return; }
@@ -397,7 +397,7 @@ async function main() {
   let fpView = null;
   function toggleFP() {
     if (fpView) { fpView = null; avatar.head.visible = true; $('#btn-fp').classList.remove('on'); return; }
-    if (!player.rest) return;
+    if (!player.rest && !(bb.active && bb.state.playerState === 'seat')) return;
     fpView = { y0: cam.yaw, p0: cam.pitch }; avatar.head.visible = false; $('#btn-fp').classList.add('on');
     ui.toast('1인칭 시점 (드래그로 둘러보기, 다시 누르면 돌아가요)', 2200);
   }
@@ -1582,14 +1582,16 @@ async function main() {
     camera.lookAt(cam.look);
     blower.camFP(camera);
     // 앉거나 누웠을 때 1인칭 시점 (수달 눈높이에서 보기, 드래그로 둘러보기)
-    const canFP = !!player.rest && (player.rest.kind === 'sit' || player.rest.kind === 'lie') && !player.shellAct;
+    const onBoat = bb.active && bb.state.playerState === 'seat';
+    const canFP = (!!player.rest && (player.rest.kind === 'sit' || player.rest.kind === 'lie') && !player.shellAct) || onBoat;
     if (fpView && !canFP) { fpView = false; avatar.head.visible = true; $('#btn-fp').classList.remove('on'); }
     $('#btn-fp').hidden = !(entered && canFP);
     if (fpView) {
-      const head = avatar.head.getWorldPosition(new THREE.Vector3()), lie = player.rest.kind === 'lie';
-      const yaw = avatar.root.rotation.y + (fpView.y0 - cam.yaw), pit = (lie ? 0.55 : 0.05) + (cam.pitch - fpView.p0);
+      const head = avatar.head.getWorldPosition(new THREE.Vector3()), lie = !onBoat && player.rest?.kind === 'lie';
+      const yaw = avatar.root.rotation.y + (fpView.y0 - cam.yaw), pit = (lie ? 0.55 : onBoat ? -0.12 : 0.05) + (cam.pitch - fpView.p0);
       const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), Math.cos(yaw) * Math.cos(pit));
       camera.position.copy(head).add(new THREE.Vector3(Math.sin(avatar.root.rotation.y), 0.12, Math.cos(avatar.root.rotation.y)).multiplyScalar(0.18));
+      if (onBoat) camera.position.y += 0.5;
       camera.position.y = Math.max(camera.position.y + (lie ? 0.25 : 0), heightAt(camera.position.x, camera.position.z) + 0.28);
       camera.lookAt(camera.position.clone().add(dir));
     }
