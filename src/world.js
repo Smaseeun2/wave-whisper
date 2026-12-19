@@ -621,6 +621,7 @@ export function buildWorld(scene, fx) {
     // 따뜻한 은은한 불빛 (밤에 켜져요)
     const wl = new THREE.PointLight(0xffc27a, 0, 16, 1.7); wl.position.set(fx0, ty(fx0, fz0) + 3.2, fz0 + 3.5); group.add(wl); nightLights.push({ light: wl, base: 9 });
   }
+  mark(_c0, _k0);   // 낮에는 안 보이고 밤에만 나타나요
   _c0 = group.children.length; _k0 = circles.length;
   const launcher = { ...PLACES.launcher, cool: 0, shape: 'sphere', icons: [] };
   {
