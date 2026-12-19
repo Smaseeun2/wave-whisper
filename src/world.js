@@ -783,7 +783,7 @@ export function buildWorld(scene, fx) {
       circles.push({ x, z, r: 1.55 * sc });
       castles.push({ x, z, r: 2.6 * sc });
     };
-    mk(-4, 11, 1.2, 0.2); mk(-20, 21, 0.9, -0.5); mk(62, 21, 1.0, 0.9);
+    mk(-4, 11, 1.2, 0.2); mk(-20, 21, 0.9, -0.5);   // (보물찾기 구역 옆 모래성은 없앴어요)
     // 나뭇가지
     const stickMat = std(0x6e4a2a, { roughness: 1 });
     const makeStick = () => {
