@@ -86,6 +86,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
   }
   function end() {
     if (cur && cur.cleanup) cur.cleanup();
+    { const pl = document.getElementById('mg-dig'); if (pl && (cur?.id !== 'treasure')) pl.hidden = true; el.score.style.visibility = ''; el.score.style.height = ''; }
     cur = null; meter.on = false; el.box.hidden = true; el.box.classList.remove('top'); hideMeter();
   }
   function finish(key, value, text, higherBetter = true) {
@@ -487,6 +488,13 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
     api.treasureTick?.(dt);
     for (const g of games) if (g.st.ring) g.st.ring.material.opacity = 0.55 + Math.sin(time * 2.4) * 0.25;
     if (!cur) return;
+    // 시간·점수는 화면 위쪽 알약으로 (보물찾기는 자체 알약 사용)
+    const pill = document.getElementById('mg-dig');
+    if (cur.id !== 'treasure' && pill) {
+      const t = el.score.textContent;
+      if (cur.phase !== 'result' && t) { pill.textContent = t; pill.hidden = false; el.score.style.visibility = 'hidden'; el.score.style.height = '0'; }
+      else { pill.hidden = true; el.score.style.visibility = ''; el.score.style.height = ''; }
+    }
     if (cur.phase === 'result') { cur.timer -= dt; if (cur.timer <= 0) end(); return; }
     if (cur.tick) cur.tick(dt);
     // 서 있는 게임에서는 자리 이탈 방지
