@@ -96,7 +96,7 @@ async function main() {
     pos: new THREE.Vector3(spawn.x, 0, spawn.z),
     vel: new THREE.Vector3(), yaw: Math.PI, vy: 0, jumpY: 0, onGround: true,
     swimming: false, depth: 0, tripT: -1, rest: null, emote: null, emoteT: 0, hitT: 0,
-    carry: null, stick: null, sparkler: null, boostT: 0, crabCool: 0, runToggle: false, escort: null, stride: 0, wasWet: false, swimStep: 0
+    carry: null, stick: null, sparkler: null, boostT: 0, crabCool: 0, runToggle: false, dashT: 0, trick: null, escort: null, stride: 0, wasWet: false, swimStep: 0
   };
   // 눈에 띄는 곳에 공 하나 보장
   if (world.balls[0]) { const b = world.balls[0]; b.pos.set(player.pos.x + (Math.random() < 0.5 ? -1 : 1) * rnd(4, 7), heightAt(player.pos.x, player.pos.z) + 0.32, player.pos.z - rnd(1, 4)); }
@@ -1119,20 +1119,22 @@ async function main() {
   const surfOn = () => itemOn('surf');
   const hasFloat = () => hasTube() || surfOn();
   const surfing = () => surfOn() && !bb.active && !player.escort && !player.rest && player.tripT < 0 && !vb.active && player.depth > 0.4;
-  let surfWake = 0, wasBB = false, camTouchT = 0;
+  let surfWake = 0, dashWake = 0, wasBB = false, camTouchT = 0, dashFov = 0;
+  const toast_dash = () => {};
   function updateSurfBoard(dt, time) {
     if (!(surfOn() && entered && !bb.active && !player.rest && !player.escort)) { surfBoard.visible = false; return; }
     surfBoard.visible = true;
     if (surfing()) {
       if (surfBoard.parent !== scene) scene.add(surfBoard);
-      surfBoard.position.set(player.pos.x, 0.03 + Math.sin(time * 1.6 + player.pos.x * 0.3) * 0.04, player.pos.z);
-      surfBoard.rotation.set(0, player.yaw, 0); surfBoard.scale.setScalar(1);
+      const tr = player.trick, spin1 = tr && tr.k === 1 ? Math.min(1, tr.t / 0.75) * Math.PI * 2 : 0;
+      surfBoard.position.set(player.pos.x, 0.03 + Math.sin(time * 1.6 + player.pos.x * 0.3) * 0.04 + player.jumpY * 0.5, player.pos.z);
+      surfBoard.rotation.set(0, player.yaw + spin1, 0); surfBoard.scale.setScalar(1);
       const sp = Math.hypot(player.vel.x, player.vel.z);
       surfWake -= dt;
       if (sp > 2.5 && surfWake <= 0) { surfWake = 0.12; fx.splash(new THREE.Vector3(player.pos.x - Math.sin(player.yaw) * 0.8, 0.05, player.pos.z - Math.cos(player.yaw) * 0.8), 2, 0.5); }
     } else {
       if (surfBoard.parent !== avatar.root) avatar.root.add(surfBoard);
-      surfBoard.position.set(0, 0.55, -0.33); surfBoard.rotation.set(-1.3, 0, 0); surfBoard.scale.setScalar(0.62);
+      surfBoard.position.set(0.46, 0.52, 0.04); surfBoard.rotation.set(0.04, 0, -0.28); surfBoard.scale.setScalar(0.62);   // 오른팔 옆에 가로로 끼고 가요
     }
   }
 
@@ -1214,6 +1216,12 @@ async function main() {
     const lam = player.tripT >= 0 && player.tripT < 0.85 ? 2.2 : (player.onGround ? 12 : 3);
     player.vel.x += (dwant.x - player.vel.x) * (1 - Math.exp(-lam * dt));
     player.vel.z += (dwant.z - player.vel.z) * (1 - Math.exp(-lam * dt));
+    if (player.dashT > 0) {   // 슝! 엄청 빠른 질주 (점점 느려져요)
+      player.dashT -= dt; const k = Math.min(1, player.dashT / 1.7), v = 6 + 15 * k * k;
+      player.vel.set(Math.sin(player.yaw) * v, 0, Math.cos(player.yaw) * v);
+      dashWake -= dt;
+      if (dashWake <= 0) { dashWake = 0.035; const bx = player.pos.x - Math.sin(player.yaw) * 0.9, bz = player.pos.z - Math.cos(player.yaw) * 0.9; fx.splash(new THREE.Vector3(bx, 0.08, bz), 5, 1.1 + k); }
+    }
     player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt;
 
     // 한계: 월드 경계, 수영 한계(부표), 밤의 해안선
@@ -1249,7 +1257,14 @@ async function main() {
     }
     avatar.setBlush(Math.min(1, player.boostT / 1.5));
 
-    // 점프 / 서브
+    // 서핑 묘기: 점프 → 보드 한 바퀴 / 공중에서 한 번 더 → 수달이 한 바퀴 돌고 착지하자마자 슝!
+    if (!surfing()) { player.trick = null; if (player.dashT > 0) player.dashT = 0; }
+    if (act.jump && surfing() && !vb.active && !vg.on) {
+      act.jump = false;
+      if (!player.trick) { player.trick = { k: 1, t: 0 }; player.vy = 5.2; player.onGround = false; sound.jump(); fx.splash(feet(), 8, 1); }
+      else if (player.trick.k === 1) { player.trick = { k: 2, t: 0 }; player.vy = Math.max(player.vy, 5.0); player.onGround = false; sound.jump(); sound.sparkle?.(1); }
+    }
+    if (player.trick) { player.trick.t += dt; if (player.trick.grace !== undefined && (player.trick.grace -= dt) <= 0) player.trick = null; }
     if (act.jump) {
       act.jump = false;
       if (vb.active) {
@@ -1274,6 +1289,10 @@ async function main() {
       player.onGround = false;
       if (player.jumpY <= 0) {
         player.jumpY = 0; player.onGround = true;
+        if (player.trick && player.trick.k === 2) {   // 착지하자마자 슝!
+          player.dashT = 1.7; player.trick = null; sound.whoosh?.(); fx.splash(feet(), 26, 1.8);
+          toast_dash();
+        } else if (player.trick) { if (player.trick.k === 1 && player.trick.grace === undefined) player.trick.grace = 0.4; else if (player.trick.k !== 1) player.trick = null; }
         if (player.vy < -2) { sound.land(player.depth < 0.1); fx.sandPuff(feet(), 5, 0.7); }
         player.vy = 0;
       }
@@ -1331,12 +1350,12 @@ async function main() {
     else if (player.escort === 'rescue' && rescue.phase === 'carry') { mode = 'lie'; y = 0.1; }
     else if (player.emote) mode = player.emote;
     else if (player.hitT > 0) mode = 'hit';
-    else if (surfing()) { mode = 'surf'; speedN = Math.min(sp / 5, 1.3); y = 0.07 + Math.sin(time * 1.6 + player.pos.x * 0.3) * 0.04; }
+    else if (surfing()) { mode = 'surf'; speedN = Math.min(sp / 5, 1.3); y = 0.07 + Math.sin(time * 1.6 + player.pos.x * 0.3) * 0.04 + player.jumpY; }
     else if (player.swimming) { mode = 'swim'; speedN = sp > 0.3 ? Math.min(sp / 2.3, 1.4) : 0; if (player.escort === 'rescue' && rescue.phase === 'come') speedN = 6; }
     else if (!player.onGround) mode = 'jump';
     else if (sp > 0.4) mode = (running || player.boostT > 0) && sp > 4 ? 'run' : 'walk';
     avatar.root.position.set(player.pos.x, y + (blower.active ? blower.lift : 0), player.pos.z);
-    avatar.root.rotation.y = player.yaw;
+    avatar.root.rotation.y = player.yaw + (player.trick && player.trick.k === 2 ? Math.min(1, player.trick.t / 0.8) * Math.PI * 2 : 0);
     if (player.boostT > 0 && (mode === 'run' || mode === 'walk')) speedN = Math.min(speedN * 0.8, 1.6);
     avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: (!!player.carry && !vb.active) || fishing.carryPose, wash: !!player.shower, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
     avatar.setTube(hasTube());
@@ -1451,6 +1470,7 @@ async function main() {
     camera.position.set(cx, cyy, cz);
     camera.lookAt(cam.look);
     blower.camFP(camera);
+    { const want = player.dashT > 0 ? 18 : 0; dashFov += (want - dashFov) * (1 - Math.exp(-8 * dt)); const f = 55 + dashFov; if (Math.abs(camera.fov - f) > 0.05) { camera.fov = f; camera.updateProjectionMatrix(); } }
   }
 
   // ── 메인 루프 ──
