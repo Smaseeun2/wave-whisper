@@ -992,8 +992,27 @@ async function main() {
 
   // ── 시작 버튼 ──
   const startEl = $('#start');
+  // 입장 대신 재미있는 로딩: 바닷물 채우는 중… (끝나면 바로 바다로)
+  const LOAD_MSGS = ['바닷물 채우는 중…', '모래사장 고르게 펴는 중…', '파라솔 활짝 여는 중…', '비치볼에 바람 넣는 중…', '수달 털 보송보송 말리는 중…', '파도 소리 맞추는 중…', '갈매기들 줄 세우는 중…', '컵라면 물 올리는 중…'];
+  function startLoading(done) {
+    const box = $('#loading'), msg = box.querySelector('.ld-msg'), bar = box.querySelector('.ld-bar b');
+    for (const el of startEl.querySelectorAll('.card > *')) if (el !== box && !el.matches('h2, .eyebrow')) el.hidden = true;
+    box.hidden = false;
+    const T = 3600, t0 = performance.now(); let last = -1;
+    const order = [0, ...LOAD_MSGS.slice(1).sort(() => Math.random() - 0.5)];
+    const tick = () => {
+      const k = Math.min(1, (performance.now() - t0) / T), i = Math.min(order.length - 1, Math.floor(k * 5));
+      if (i !== last) { last = i; msg.textContent = LOAD_MSGS[order[i]] || order[i]; }
+      bar.style.width = (k * k * (3 - 2 * k) * 100).toFixed(1) + '%';
+      if (k < 1) setTimeout(tick, 60); else { msg.textContent = '준비 끝! 출발~'; setTimeout(() => { box.hidden = true; for (const el of startEl.querySelectorAll('.card > *')) if (el !== box) el.hidden = false; done(); }, 350); }
+    };
+    tick();
+  }
   enterBtn.addEventListener('click', () => {
     audio.initAudio(); audio.resumeAudio();
+    if (entered) enterNow(); else startLoading(enterNow);
+  });
+  function enterNow() {
     startEl.hidden = true; helpOpen = false;
     $('#hud').hidden = false;
     if (!entered) {
@@ -1001,7 +1020,7 @@ async function main() {
       cam.yaw = player.yaw + Math.PI;
       ui.toast(isTouch ? '조이스틱으로 걸어 보세요 🌊' : 'WASD 로 걸어 보세요 🌊  바다 쪽으로 갈수록 파도 소리가 커져요', 4200);
     }
-  });
+  }
   // ── 설정 (? 안): 값은 이 기기에 저장돼요 ──
   const store = {
     get(k, d) { try { const v = localStorage.getItem('beach-' + k); return v === null ? d : v; } catch { return d; } },
@@ -1644,7 +1663,7 @@ async function main() {
   window.beach = {
     net, vg, fishing, drawBegin, drawAdd, drawEnd, drawRelease, remoteDraws, player, world, sky, vb, npcs, cam, avatar, scene, camera, spotPos, spotKind,
     teleport(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) player.yaw = yaw; player.vel.set(0, 0, 0); },
-    enter() { enterBtn.click(); },
+    enter() { audio.initAudio(); audio.resumeAudio(); enterNow(); },
     giveTube(min = 5) { tubeUntil = Date.now() + min * 60000; },
     mg, rescue, lg, blower, bb, food, surfBoard, openRental, openShell, lightSparkler, doCapture, giveItem(id, m = 5) { if (id === 'tube') tubeUntil = Date.now() + m * 60000; else itemUntil[id] = Date.now() + m * 60000; syncItems(); }, get shellNext() { return shellNext; }, set shellNext(v) { shellNext = v; },
     pickStick(i = 3) { pickStick(world.sticks[i]); }, putDownStick, sandDraw, drawPt, crabPinch, mouse, computeDrawPoint, drawStep,
