@@ -187,7 +187,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
 
   // ───────── 2) 튜브 고리 던지기 ─────────
   const ring = (() => {
-    const st = { x: 46, z: 36, f: [0, -1] };
+    const st = { x: 46, z: 42, f: [0, -1] };
     station(st, '🛟 고리 던지기', '막대에 쏙!', 0xff7a59, { lat: 0, fwd: 10.6, scale: 1.4 });
     const PEGS = [[-2.2, 4.6, 20], [2.2, 4.6, 20], [0, 6.4, 30], [-1.9, 8.4, 50], [1.9, 8.4, 50]];
     const pegCol = { 20: 0x4cc9f0, 30: 0xffc21a, 50: 0xff4d6d };
