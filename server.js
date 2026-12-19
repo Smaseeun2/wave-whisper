@@ -97,7 +97,7 @@ wss.on('connection', (ws, req) => {
       e: Array.isArray(m.e) ? [num(m.e[0], 0, 3) | 0, num(m.e[1], 0, 1)] : 0,
       c: Array.isArray(m.c) ? [num(m.c[0], 0, 6) | 0, num(m.c[1], 0, 1)] : 0,
       bj: m.bj ? 1 : 0, br: m.br ? 1 : 0, bo: m.bo ? 1 : 0,
-      md: m.md ? 1 : 0, rs: num(m.rs, 0, 2) | 0, sh: num(m.sh, 0, 3) | 0,
+      md: m.md ? 1 : 0, sc: m.sc ? 1 : 0, rs: num(m.rs, 0, 2) | 0, sh: num(m.sh, 0, 3) | 0,
       ac: Array.isArray(m.ac) ? m.ac.filter((x) => ACC.has(x)).slice(0, 6) : [],
       mt: Array.isArray(m.mt) ? [num(m.mt[0], 0, 2) | 0, num(m.mt[1], -200, 200), num(m.mt[2], -200, 200)] : 0
     });
@@ -115,6 +115,17 @@ setInterval(() => {
     for (const ws of wss.clients) if (ws.room === R && ws.readyState === 1) ws.send(msg);
   }
 }, 100);
+
+// 별똥별: 밤 서버에서 서버가 정한 시각·하늘 위치로 모두에게 똑같이 떨어뜨려요
+setInterval(() => {
+  const R = rooms.night, now = Date.now();
+  if (!R.players.size) return;
+  if (!R.nextMeteor) R.nextMeteor = now + 15000;
+  if (now < R.nextMeteor) return;
+  R.nextMeteor = now + 25000 + Math.random() * 40000;
+  const msg = JSON.stringify({ t: 'm', az: +(Math.random() * Math.PI * 2).toFixed(3), el: +(0.45 + Math.random() * 0.8).toFixed(3), da: +((Math.random() < 0.5 ? -1 : 1) * (0.1 + Math.random() * 0.08)).toFixed(3), de: +(0.12 + Math.random() * 0.1).toFixed(3) });
+  for (const ws of wss.clients) if (ws.room === R && ws.readyState === 1) ws.send(msg);
+}, 1000);
 
 // 끊긴 연결 정리
 setInterval(() => {

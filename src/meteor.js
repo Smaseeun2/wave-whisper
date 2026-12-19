@@ -15,12 +15,12 @@ export function createMeteor({ scene, camera, sound }) {
   }
   const S = { on: false, t: 0, dur: 1.9, a: new THREE.Vector3(), b: new THREE.Vector3(), head: new THREE.Vector3(), wished: false, next: 10 };
   const tmp = new THREE.Vector3();
-  function spawn() {
+  function spawn(pr = {}) {
     // 하늘의 아무 곳(별이 있는 높이)에서 짧게 긋고 사라져요. 화면 안으로 억지로 넣지 않아요.
-    const az = Math.random() * Math.PI * 2, el = 0.45 + Math.random() * 0.8, R = 450;
+    const az = pr.az ?? Math.random() * Math.PI * 2, el = pr.el ?? 0.45 + Math.random() * 0.8, R = 450;
     const dir = (a, e) => new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
-    const o = camera.position, da = (Math.random() < 0.5 ? -1 : 1) * (0.1 + Math.random() * 0.08);
-    S.a.copy(o).addScaledVector(dir(az, el), R); S.b.copy(o).addScaledVector(dir(az + da, el - 0.12 - Math.random() * 0.1), R);
+    const o = camera.position, da = pr.da ?? (Math.random() < 0.5 ? -1 : 1) * (0.1 + Math.random() * 0.08), de = pr.de ?? 0.12 + Math.random() * 0.1;
+    S.a.copy(o).addScaledVector(dir(az, el), R); S.b.copy(o).addScaledVector(dir(az + da, el - de), R);
     S.on = true; S.t = 0; S.dur = 1.3; S.wished = false; grp.visible = true; sound.meteor?.();
   }
   const inView = (p) => { tmp.copy(p).project(camera); return tmp.z < 1 && Math.abs(tmp.x) < 0.98 && Math.abs(tmp.y) < 0.98; };

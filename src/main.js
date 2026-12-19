@@ -1533,6 +1533,7 @@ async function main() {
   window.addEventListener('visibilitychange', () => { last = performance.now(); });
 
   const net = createNet({ scene, avatar, myName, makeGuard, getMode: () => netMode, getRoom: wantedRoom, onRoom: (r) => { if (entered) ui.toast(r === 'night' ? '🌙 밤 서버로 옮겨 왔어요' : '☀️ 낮 서버로 옮겨 왔어요', 3200); } });
+  net.onMeteor((m) => { if (sky.state.isNight && entered) meteor.spawn(m); });
 
   world.swingRemoteUsed = () => { for (const r of net.remotes.values()) if (r.mode === 'sit' && Math.hypot(r.cx - SWING.x, r.cz - SWING.z) < 2.5) return true; return false; };
 
@@ -1596,8 +1597,8 @@ async function main() {
     }
     if (bb.active) cam.pitch = Math.max(cam.pitch, 0.45);   // 폰에서 시야가 점점 내려가 친구들이 안 보이는 문제 방지
     wasBB = bb.active;
-    updateSurfBoard(dt, time); shellActStep(dt, time);
-    meteor.update(dt, sky.state.isNight, entered);
+    updateSurfBoard(dt, time); shellActStep(dt, time); net.flags.sc = player.shellAct && !player.shellAct.cracked ? 1 : 0;
+    meteor.update(dt, sky.state.isNight, entered && !net.online);
     for (const s of [...world.photo.seats, ...(world.extraSeats ? world.extraSeats() : [])]) s.player = player.rest?.spot === s;
     world.photo.arrange(dt);
     updatePhoto(dt);

@@ -26,7 +26,8 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
     g.root.rotation.y = yaw; g.update(dt, { mode: 'idle', speed: 0, t: time });
   }
   const remotes = new Map();   // id → { a, tx,ty,tz,tr, mode, speed, name, fur }
-  const flags = { rs: 0, bj: 0, br: 0, bo: 0, md: 0, sh: 0 };
+  const flags = { rs: 0, bj: 0, br: 0, bo: 0, md: 0, sh: 0, sc: 0 };
+  const meteorHandlers = [];
   let vball = null, fire = { lit: false, n: 0 };
   const hitHandlers = [], drawHandlers = [];
   let boat = null, ws = null, myId = null, retry = 0, sendT = 0, closed = false;
@@ -45,6 +46,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (m.t === 'hi') { myId = m.id; return; }
       if (m.t === 'd') { for (const h of drawHandlers) h(m.id, m); return; }
+      if (m.t === 'm') { for (const h of meteorHandlers) h(m); return; }
       if (m.t === 'vh') { for (const h of hitHandlers) h(m.from); return; }
       if (m.t !== 'w') return;
       boat = m.b || null; vball = m.v || null; if (m.f) fire = m.f;
@@ -106,7 +108,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
     if (entered && sendT <= 0 && ws && ws.readyState === 1) {
       sendT = 0.1;
       const p = avatar.root.position, st = getMode();
-      ws.send(JSON.stringify({ t: 's', n: myName, f: avatar.fur.getHex(), x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +avatar.root.rotation.y.toFixed(3), m: st.mode, s: +st.speed.toFixed(2), tb: st.tube ? 1 : 0, ac: avatar.getAccessories(), mt: st.mat || 0, bj: flags.bj, br: flags.br, bo: flags.bo, md: flags.md, sh: flags.sh, rs: flags.rs, e: st.eat ? [EAT_KINDS.indexOf(st.eat.kind), +(st.eat.k || 0).toFixed(2)] : 0, c: st.cup ? [st.cup[0], +st.cup[1].toFixed(2)] : 0 }));
+      ws.send(JSON.stringify({ t: 's', n: myName, f: avatar.fur.getHex(), x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +avatar.root.rotation.y.toFixed(3), m: st.mode, s: +st.speed.toFixed(2), tb: st.tube ? 1 : 0, ac: avatar.getAccessories(), mt: st.mat || 0, bj: flags.bj, br: flags.br, bo: flags.bo, md: flags.md, sh: flags.sh, sc: flags.sc, rs: flags.rs, e: st.eat ? [EAT_KINDS.indexOf(st.eat.kind), +(st.eat.k || 0).toFixed(2)] : 0, c: st.cup ? [st.cup[0], +st.cup[1].toFixed(2)] : 0 }));
     }
     // 다른 접속자 부드럽게 따라가기
     const k = 1 - Math.exp(-dt * 12);
@@ -124,7 +126,8 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
       const eat = r.eat ? { kind: EAT_KINDS[r.eat[0]] || 'hold', k: r.eat[1] } : null;
       ud.cup.visible = !!eat && eat.kind !== 'cola'; ud.sticks.visible = ud.cup.visible; ud.can.visible = !!eat && eat.kind === 'cola';
       if (r.cup && ud.cup.visible) ud.cup.userData.setLevel(r.cup[0], r.cup[1]);
-      r.a.update(dt, { mode: known.includes(r.mode) ? r.mode : 'idle', speed: r.speed, t: time, eat, wash: !!r.raw?.sh });
+      r.a.update(dt, { mode: known.includes(r.mode) ? r.mode : 'idle', speed: r.speed, t: time, eat, wash: !!r.raw?.sh, shellTap: !!r.raw?.sc });
+      shellProps(r, !!r.raw?.sc, time);
       guardStep(r, dt, time);
       r.a.setTube(r.tube);
       r.a.setMud(r.raw && r.raw.md ? 1 : 0);
@@ -138,7 +141,20 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
       }
     }
   }
+  // 조개를 돌로 깨 먹는 모습 (다른 접속자 화면)
+  function shellProps(r, on, time) {
+    if (on && !r.shellP) {
+      const sh = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf7dfe4, roughness: 0.5 }));
+      sh.scale.set(1.3, 1, 1); sh.position.set(0, 0.36, -0.12);
+      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.1, 0), new THREE.MeshStandardMaterial({ color: 0x8a8d94, roughness: 0.9 }));
+      r.a.root.add(sh, st); r.shellP = { sh, st };
+    }
+    if (r.shellP) {
+      r.shellP.sh.visible = r.shellP.st.visible = on;
+      if (on) r.shellP.st.position.set(0.06, 0.5 + Math.pow(Math.sin(((time * 2.6) % 1) * Math.PI), 1.2) * 0.2, -0.12);
+    }
+  }
   const send = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
   const sendBoat = (b) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'b', b })); };
-  return { update, flags, sendBoat, send, onHit: (h) => hitHandlers.push(h), onDraw: (h) => drawHandlers.push(h), get vball() { return vball; }, get fire() { return fire; }, get boat() { return boat; }, get myId() { return myId; }, raw: (id) => remotes.get(id)?.raw || null, get online() { return !!ws && ws.readyState === 1; }, get count() { return remotes.size + 1; }, remotes };
+  return { update, flags, sendBoat, send, onHit: (h) => hitHandlers.push(h), onDraw: (h) => drawHandlers.push(h), onMeteor: (h) => meteorHandlers.push(h), get vball() { return vball; }, get fire() { return fire; }, get boat() { return boat; }, get myId() { return myId; }, raw: (id) => remotes.get(id)?.raw || null, get online() { return !!ws && ws.readyState === 1; }, get count() { return remotes.size + 1; }, remotes };
 }
