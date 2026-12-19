@@ -187,7 +187,7 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
   document.body.append(ui, holdBtn);
   const uZone = ui.querySelector('.fu-zone'), uFish = ui.querySelector('.fu-fish'), uProg = ui.querySelector('.fu-prog i');
   const R = { bar: 0.3, v: 0, fish: 0.5, ft: 0.5, fw: 0, prog: 0.3, hold: false, k: 0 };
-  const BAR = [0.52, 0.46, 0.4, 0.35, 0.31, 0.27, 0.24], FSP = [0.3, 0.42, 0.55, 0.7, 0.85, 1.0, 1.15];   // 초록 칸은 크게, 물고기는 천천히 (쉬운 난이도)
+  const BAR = [0.42, 0.4, 0.37, 0.34, 0.31, 0.27, 0.24], FSP = [0.3, 0.42, 0.55, 0.7, 0.85, 1.0, 1.15];   // 초록 칸은 크게, 물고기는 천천히 (쉬운 난이도)
   const setHold = (v) => { R.hold = v; };
   window.addEventListener('keydown', (e) => { if (S.st === 'reel' && (e.code === 'Space' || e.code === 'KeyE')) { e.preventDefault(); setHold(true); } });
   window.addEventListener('keyup', (e) => { if (e.code === 'Space' || e.code === 'KeyE') setHold(false); });
