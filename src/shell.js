@@ -39,7 +39,6 @@ export function makeShell() {
   const ZC = -R * 0.5;                                                   // 껍데기 중심이 원점에 오도록
   const bottom = new THREE.Group(); bottom.position.z = ZC;
   const bm = new THREE.Mesh(geo, outer); bm.scale.y = -1; bottom.add(bm);
-  const bIn = new THREE.Mesh(new THREE.CircleGeometry(R * 0.9, 20, Math.PI / 2 - SPAN, SPAN * 2), inner); bIn.rotation.x = -Math.PI / 2; bIn.position.y = -0.004; bottom.add(bIn);
   const lid = new THREE.Group(); lid.position.z = ZC; lid.position.y = 0.006;                    // 경첩은 뒤쪽(-z)
   lid.add(new THREE.Mesh(geo, outer));
   // 경첩 귀 (양쪽 작은 날개)
