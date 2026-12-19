@@ -2,7 +2,7 @@
 // 밤에도 열려요. 최고 기록은 localStorage 에 저장.
 import * as THREE from 'three';
 import { heightAt } from './terrain.js';
-import { sign } from './world.js';
+import { sign, inMiniZone } from './world.js';
 
 const BEST_KEY = 'beach-mg-best';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -384,6 +384,59 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
     let s = null; const marks = [];
     const digBtn = document.createElement('div'); digBtn.id = 'mg-dig'; digBtn.hidden = true; document.body.appendChild(digBtn);   // 위쪽에 시간만 (버튼 아님)
     const vib = (ms) => { try { if (matchMedia('(pointer: coarse)').matches && navigator.vibrate) navigator.vibrate(ms); } catch { /* 무시 */ } };
+    // ── 진짜 보물상자: 보물찾기 구역이 아니라 맵 안 "맨 모래바닥"에 묻혀요. 게임이 끝나도 남아 있어요 ──
+    const real = { on: false, x: 0, z: 0, found: false, opened: false, cool: 0, hint: null, chest: null, pits: [], t: 0, open: 0, spT: 0, sp: null };
+    const bareSpot = (x, z) => {
+      if (Math.abs(x - FX) < W / 2 + 4 && Math.abs(z - FZ) < D / 2 + 4) return false;
+      if (Math.hypot(x - player.pos.x, z - player.pos.z) < 6) return false;
+      if (inMiniZone(x, z)) return false;
+      if (world.circles.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 2)) return false;
+      if ((world.boxes || []).some((b) => x > b.minx - 2 && x < b.maxx + 2 && z > b.minz - 2 && z < b.maxz + 2)) return false;
+      for (const arr of [world.shells, world.sticks]) if (arr && arr.some((o) => !o.gone && !o.held && o.mesh && Math.hypot(o.mesh.position.x - x, o.mesh.position.z - z) < 2)) return false;
+      return true;
+    };
+    function spawnReal() {
+      if (real.on || real.done) return;
+      let x = 0, z = 0, g = 0; do { x = (Math.random() - 0.5) * 130; z = 10 + Math.random() * 30; } while (g++ < 300 && !bareSpot(x, z));
+      real.on = true; real.x = x; real.z = z; real.found = false; real.opened = false; real.cool = 0;
+      if (TEST_HINT) {   // [테스트용] 묻힌 곳을 보라색 원으로 표시 (잘 되면 이 표시를 없앨 예정)
+        real.hint = new THREE.Mesh(new THREE.CircleGeometry(DIG_R, 28), new THREE.MeshBasicMaterial({ color: 0xc43bff, transparent: true, opacity: 0.55, depthWrite: false }));
+        real.hint.rotation.x = -Math.PI / 2; real.hint.position.set(x, gy(x, z) + 0.05, z); root.add(real.hint);
+      }
+    }
+    function digReal() {
+      const px = player.pos.x, pz = player.pos.z, g0 = gy(px, pz), ang = Math.random() * Math.PI * 2;
+      const pit = new THREE.Mesh(pitGeo, pitMat); pit.rotation.x = -Math.PI / 2; pit.rotation.z = ang; pit.position.set(px, g0 + 0.03, pz); root.add(pit); real.pits.push(pit);
+      for (let k = 0; k < 7; k++) { const a2 = ang + (k - 3) * 0.38, rr = 0.55 + Math.random() * 0.22, lump = new THREE.Mesh(lumpGeo, lumpMat); lump.position.set(px + Math.cos(a2) * rr, g0 + 0.04, pz + Math.sin(a2) * rr); lump.scale.set(0.8 + Math.random() * 0.7, 0.45 + Math.random() * 0.3, 0.8 + Math.random() * 0.6); root.add(lump); real.pits.push(lump); }
+      sound.hit?.(0.35); fx.sparkle(new THREE.Vector3(px, g0 + 0.25, pz), col(0xe9d3a0), 10); vib(40);
+      if (Math.hypot(real.x - px, real.z - pz) < DIG_R) {
+        real.found = true; real.t = 0; real.chest = makeChest(true); real.chest.position.set(real.x, gy(real.x, real.z) + 0.03, real.z); real.chest.scale.setScalar(0.01); root.add(real.chest);
+        sound.ding(); fx.sparkle(new THREE.Vector3(real.x, gy(real.x, real.z) + 0.6, real.z), col(0xfff08a), 26); vib([80, 40, 80, 40, 240]);
+        toast('진짜 보물상자를 찾았어요! 가까이서 열어 보세요', 2800);
+      } else toast('여기는 아니에요… 다른 곳을 파 봐요', 1600);
+    }
+    function openReal() {
+      real.opened = true; real.done = true; real.open = 0; real.spT = 0;
+      const p = new THREE.Vector3(real.x, gy(real.x, real.z) + 0.6, real.z);
+      sound.shell?.(); fx.sparkle(p, col(0xffe08a), 30); fx.confetti(p, 60); sound.cheer(0.8); vib([100, 50, 100, 50, 100, 50, 300]);
+      real.sp = emojiSprite('🌈'); real.sp.scale.setScalar(1.3); real.sp.position.copy(p); root.add(real.sp);
+      if (onCape) onCape(); toast('🌈 무지개 망토를 얻었어요! 이제 평생 입을 수 있어요', 4200); if (onSay) onSay('우와! 무지개 망토다!');
+    }
+    api.realCands = (px, pz) => {
+      if (!real.on || real.opened) return null;
+      const d = Math.hypot(real.x - px, real.z - pz);
+      if (real.found) return d < 2.0 ? { score: -4, label: '보물상자 열기', enabled: true, always: true, run: openReal } : null;
+      return d < 2.4 ? { score: -4, label: '모래 파기', enabled: true, always: true, run: digReal } : null;
+    };
+    api.realTick = (dt) => {
+      if (!real.on) return;
+      if (real.hint) { real.hint.visible = !real.found; real.hint.material.opacity = 0.4 + 0.25 * Math.sin(performance.now() / 250); }
+      if (!real.found) { real.cool -= dt; if (real.cool <= 0 && Math.hypot(real.x - player.pos.x, real.z - player.pos.z) < 0.85) { real.cool = 2.5; if (onTrip) onTrip(); } }
+      if (real.chest) {
+        real.t += dt; real.chest.scale.setScalar(Math.min(1, real.t * 3) * (real.chest.userData.big || 1));
+        if (real.opened) { real.open = Math.min(1, real.open + dt * 3); real.chest.userData.hinge.rotation.x = -real.open * 1.9; if (real.sp) { real.spT += dt; real.sp.position.y = gy(real.x, real.z) + 0.5 + Math.min(1, real.spT * 1.6) * 0.9; real.sp.material.opacity = real.spT > 2.2 ? Math.max(0, 1 - (real.spT - 2.2) * 2) : 1; if (real.spT > 3.2) { real.sp.removeFromParent(); real.sp = null; } } }
+      }
+    };
     const game = {
       id: 'treasure', name: '🧭 보물찾기', st,
       start() {
@@ -403,7 +456,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         const px = player.pos.x, pz = player.pos.z;
         // 가까이 있는 닫힌 상자가 있으면 먼저 열어요
         const box = marks.find((m) => m.chest && !m.opened && Math.hypot(m.cx - px, m.cz - pz) < 2.0);
-        if (box) { if (box.real) this.openReal(box); else this.openChest(box); return; }
+        if (box) { this.openChest(box); return; }
         if (s.pant > 0) { if (onSay && s.pantSay <= 0) { onSay('헉헉... 잠깐 쉴게'); s.pantSay = 1.4; } return; }   // 숨이 차서 못 파요
         if (!inField(px, pz)) { toast('울타리 안쪽 모래밭에서 파 주세요', 1600); return; }
         if (marks.some((m) => !m.chest && Math.hypot(m.x - px, m.z - pz) < 0.5)) { toast('이미 판 자리예요', 1200); return; }
@@ -417,12 +470,6 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         marks.push({ x: px, z: pz, objs });
         s.fat += 1; if (s.fat >= 4) { s.pant = 3.2; s.fat = 0; s.pantSay = 0; vib([120, 60, 120]); if (onSay) onSay('헉헉... 힘들어!'); }   // 너무 연속으로 파면 헉헉
         sound.hit?.(0.35); fx.sparkle(new THREE.Vector3(px, g0 + 0.25, pz), col(0xe9d3a0), 10); vib(40);
-        if (s.real && !s.real.found && Math.hypot(s.real.x - px, s.real.z - pz) < DIG_R) {
-          s.real.found = true; const rc = makeChest(true); rc.position.set(s.real.x, g0 + 0.03, s.real.z); rc.scale.setScalar(0.01); root.add(rc);
-          marks.push({ x: 1e9, z: 1e9, cx: s.real.x, cz: s.real.z, objs: [rc], chest: rc, t: 0, opened: false, real: true });
-          sound.ding(); fx.sparkle(new THREE.Vector3(s.real.x, g0 + 0.6, s.real.z), col(0xfff08a), 26); vib([80, 40, 80, 40, 240]);
-          toast('진짜 보물상자를 찾았어요! 가까이서 열어 보세요', 2800); this.paintScore(); return;
-        }
         const tr = s.list.find((q) => !q.found && Math.hypot(q.x - px, q.z - pz) < DIG_R);
         if (tr) {
           tr.found = true; s.found++;
@@ -443,39 +490,13 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         else if (loot.kind === 'good') { fx.sparkle(p, col(0xff9ecb), 14); sound.cheer(0.35); vib(80); }
         else if (loot.kind === 'bad') { sound.fail?.(); vib([200, 60, 200]); }
         else { sound.ding?.(); }
-        if (loot.kind === 'key' && !s.real && !s.realDone) {
-          // 진짜 상자는 아무 요소도 없는 "맨 모래바닥"에만 묻혀요 (울타리·안내판·물건·다른 구덩이/상자에서 떨어진 곳)
-          const bare = (x, z) => {
-            if (Math.hypot(x - player.pos.x, z - player.pos.z) < 4) return false;
-            if (s.list.some((q) => Math.hypot(q.x - x, q.z - z) < 2.4)) return false;
-            if (Math.hypot(x - st.x, z - st.z) < 3.5) return false;
-            if (world.circles.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 1.5)) return false;
-            if ((world.boxes || []).some((b) => x > b.minx - 1.2 && x < b.maxx + 1.2 && z > b.minz - 1.2 && z < b.maxz + 1.2)) return false;
-            for (const arr of [world.shells, world.sticks]) if (arr && arr.some((o) => !o.gone && !o.held && o.mesh && Math.hypot(o.mesh.position.x - x, o.mesh.position.z - z) < 1.5)) return false;
-            return true;
-          };
-          let rx = FX, rz = FZ, g2 = 0; do { rx = FX + (Math.random() - 0.5) * (W - 4.5), rz = FZ + (Math.random() - 0.5) * (D - 4.5); } while (g2++ < 120 && !bare(rx, rz));
-          s.real = { x: rx, z: rz, found: false, opened: false, cool: 0 };
-          if (TEST_HINT) {   // [테스트용] 진짜 상자가 묻힌 곳을 보라색 원으로 표시 (잘 되면 이 표시를 없앨 예정)
-            const hint = new THREE.Mesh(new THREE.CircleGeometry(DIG_R, 28), new THREE.MeshBasicMaterial({ color: 0xc43bff, transparent: true, opacity: 0.55, depthWrite: false }));
-            hint.rotation.x = -Math.PI / 2; hint.position.set(rx, gy(rx, rz) + 0.05, rz); root.add(hint); s.real.hint = hint;
-            marks.push({ x: 1e9, z: 1e9, objs: [hint] });
-          }
-          toast('열쇠에 맞는 진짜 보물상자가 모래 어딘가에 묻혀 있어요! 밟으면 넘어지니 조심!', 4200);
-        } else toast(`${loot.ico} ${loot.msg}`, 2800);
+        if (loot.kind === 'key') spawnReal();   // 열쇠: 맵 어딘가 맨 모래바닥에 진짜 상자가 묻혀요 (안내 글 없음)
+        else toast(`${loot.ico} ${loot.msg}`, 2800);
         if (onSay) onSay(loot.say);
         this.paintScore();
         this.checkEnd();
       },
-      checkEnd() { if (s.opened >= N && (!s.real || s.real.opened)) setTimeout(() => { if (cur === this && this.phase === 'play') this.done(); }, 2200); },
-      openReal(m) {
-        m.opened = true; s.real.opened = true; s.realDone = true; m.open = 0;
-        const p = new THREE.Vector3(m.cx, gy(m.cx, m.cz) + 0.6, m.cz);
-        sound.shell?.(); fx.sparkle(p, col(0xffe08a), 30); fx.confetti(p, 60); sound.cheer(0.8); vib([100, 50, 100, 50, 100, 50, 300]);
-        const sp = emojiSprite('🌈'); sp.scale.setScalar(1.3); sp.position.copy(p); root.add(sp); m.objs.push(sp); m.sp = sp; m.spT = 0;
-        if (onCape) onCape(); toast('🌈 무지개 망토를 얻었어요! 이제 평생 입을 수 있어요', 4200); if (onSay) onSay('우와! 무지개 망토다!');
-        this.checkEnd();
-      },
+      checkEnd() { if (s.opened >= N) setTimeout(() => { if (cur === this && this.phase === 'play') this.done(); }, 2200); },
       done() { this.phase = 'result'; const left = Math.max(0, Math.ceil(s.t)); const val = s.opened * 1000 + s.gems * 100 + left; digBtn.hidden = true; el.box.hidden = false; el.box.classList.add('top'); el.hpbar.hidden = true; hideMeter(); finish('treasure', val, s.opened >= N ? `보물상자 ${N}개를 모두 열었어요! 다이아 ${s.gems}개 💎` : `보물상자 ${s.opened}개를 열었어요 (다이아 ${s.gems}개)`); },
       cleanup() { for (const m of marks) for (const o of m.objs) o.removeFromParent(); marks.length = 0; digBtn.hidden = true; s = null; },
       tick(dt) {
@@ -484,8 +505,6 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         if (s.pant > 0) { s.pant -= dt; player.vel.multiplyScalar(0.85); if (s.pant <= 0 && onSay) onSay('휴, 다시 파자!'); }
         this.paintScore();
         if (s.t <= 0) { this.done(); return; }
-        if (s.real?.hint) { s.real.hint.visible = !s.real.found; s.real.hint.material.opacity = 0.4 + 0.25 * Math.sin(performance.now() / 250); }
-        if (s.real && !s.real.found) { s.real.cool -= dt; if (s.real.cool <= 0 && Math.hypot(s.real.x - player.pos.x, s.real.z - player.pos.z) < 0.85) { s.real.cool = 2.5; if (onTrip) onTrip(); } }
         // 가장 가까운 보물까지의 거리로 열기(0~1)를 계산 → 막대 · 소리 · 진동
         let d = 1e9; for (const q of s.list) if (!q.found) d = Math.min(d, Math.hypot(q.x - player.pos.x, q.z - player.pos.z));
         const c = inField(player.pos.x, player.pos.z) ? clamp(1 - d / 7, 0, 1) : 0;   // (화면 표시 없이 소리·진동으로만 알려줘요)
@@ -495,9 +514,9 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         }
       }
     };
-    api.debugTreasure = () => s;
+    api.debugTreasure = () => s; api.debugReal = () => real;
     marks_near = () => marks.some((m) => m.chest && !m.opened && Math.hypot(m.cx - player.pos.x, m.cz - player.pos.z) < 2.0);
-    api.treasureTick = (dt) => { for (const m of marks) if (m.chest) { m.t += dt; m.chest.scale.setScalar(Math.min(1, m.t * 3) * (m.chest.userData.big || 1)); if (m.opened) { m.open = Math.min(1, (m.open || 0) + dt * 3); m.chest.userData.hinge.rotation.x = -m.open * 1.9; if (m.sp) { m.spT += dt; m.sp.position.y = gy(m.cx, m.cz) + 0.5 + Math.min(1, m.spT * 1.6) * 0.9; m.sp.material.opacity = m.spT > 2.2 ? Math.max(0, 1 - (m.spT - 2.2) * 2) : 1; } } } };
+    api.treasureTick = (dt) => { api.realTick?.(dt); for (const m of marks) if (m.chest) { m.t += dt; m.chest.scale.setScalar(Math.min(1, m.t * 3) * (m.chest.userData.big || 1)); if (m.opened) { m.open = Math.min(1, (m.open || 0) + dt * 3); m.chest.userData.hinge.rotation.x = -m.open * 1.9; if (m.sp) { m.spT += dt; m.sp.position.y = gy(m.cx, m.cz) + 0.5 + Math.min(1, m.spT * 1.6) * 0.9; m.sp.material.opacity = m.spT > 2.2 ? Math.max(0, 1 - (m.spT - 2.2) * 2) : 1; } } } };
     return game;
   })();
 
@@ -507,6 +526,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
   // ── 상호작용 후보 ──
   api.cands = (px, pz) => {
     const out = [];
+    if (!cur || cur.phase !== 'play') { const rc = api.realCands?.(px, pz); if (rc) out.push(rc); }
     const night = isNight();
     if (cur) {
       if (cur.id === 'treasure' && cur.phase === 'play') { out.push({ score: -5, label: marks_near() ? '상자 열기' : '모래 파기', enabled: true, always: true, run: () => cur.onDig() }); out.push({ score: 5, label: '그만두기', enabled: true, always: true, run: () => end() }); }
