@@ -452,8 +452,8 @@ async function main() {
       { const ph = world.photo, dB = Math.hypot(px - ph.bench.x, pz - ph.bench.z), busyHands = player.carry || player.stick || player.sparkler || mg.active;
         if (dB < 3.4) {
           const free = ph.seats.filter((s) => !s.npc).sort((a, b) => Math.hypot(px - a.x, pz - a.z) - Math.hypot(px - b.x, pz - b.z))[0];
-          const face = pz < ph.bench.z ? 'sea' : 'cam';   // 바다 쪽에서 다가가면 바다를 보고, 카메라 쪽에서는 카메라를 보고 앉아요
-          cands.push({ score: dB / 3.4 * 0.4, label: free ? (face === 'sea' ? '🪑 벤치에 앉아 바다 보기 (최대 3명)' : '🪑 벤치에 앉기 (최대 3명)') : '벤치가 가득 찼어요', enabled: !!free && !busyHands, run: () => toggleSpot(free, face) });
+          const face = 'cam';   // 바다 쪽에서 다가가면 바다를 보고, 카메라 쪽에서는 카메라를 보고 앉아요
+          cands.push({ score: dB / 3.4 * 0.4, label: free ? (face === 'sea' ? '🪑 벤치에 앉기 (최대 4명)' : '🪑 벤치에 앉기 (최대 4명)') : '벤치가 가득 찼어요', enabled: !!free && !busyHands, run: () => toggleSpot(free, face) });
         }
         const dC = Math.hypot(px - ph.camObj.x, pz - ph.camObj.z), dH = Math.hypot(px - ph.x, pz - ph.z);
         if (dC < 2.8 || dH < 4.5) cands.push({ score: dC < 2.8 ? dC / 2.8 * 0.4 : 0.6, label: pz.on ? '📸 촬영 준비 중… (Esc 취소)' : '📸 포토존 카메라 · 8초 뒤 촬영 (벤치에 앉거나 포즈!)', enabled: !pz.on && !busyHands, run: () => startPhoto(8) });
@@ -528,7 +528,7 @@ async function main() {
     if (player.rest?.spot) { player.rest = null; return; }
     player.rest = { kind: ['chair', 'bench', 'pchair', 'mat', 'pbench', 'swing'].includes(ref.kind) ? 'sit' : 'lie', spot: ref, face, yaw: player.yaw };   // yaw: 앉기 전에 보던 방향(돗자리용)
     player.vel.set(0, 0, 0);
-    if (ref.kind === 'bench') { player.pos.x = ref.x; player.pos.z = ref.z + (face === 'sea' ? -1.0 : 1.0); }
+    if (ref.kind === 'bench') { player.pos.x = ref.x; player.pos.z = ref.z + (ref.row === 0 ? -0.95 : 0.95); }
     else if (ref.ax !== undefined) { player.pos.x = ref.ax; player.pos.z = ref.az; }
     fx.sparkle(new THREE.Vector3(ref.x, 0.8, ref.z), new THREE.Color(spotColor), 8);
     ui.toast(ref.kind === 'bench' ? '📸 벤치에 앉았어요 · E 로 사진을 찍어요 (움직이면 일어나요)' : ref.kind === 'pbench' || ref.kind === 'swing' ? '앉았어요 · 움직이면 일어나요' : ref.kind === 'pchair' || ref.kind === 'mat' ? '앉았어요 · 컵라면이 있으면 E 로 먹을 수 있어요 (움직이면 일어나요)' : ref.kind === 'chair' ? '편하게 쉬는 중… 움직이면 일어나요' : '일광욕 중… 움직이면 일어나요', 2600);
@@ -1502,6 +1502,7 @@ async function main() {
     wasBB = bb.active;
     updateSurfBoard(dt, time);
     for (const s of [...world.photo.seats, ...(world.extraSeats ? world.extraSeats() : [])]) s.player = player.rest?.spot === s;
+    world.photo.arrange(dt);
     updatePhoto(dt);
     npcs.update(dt, time, { night, isNight, game: vb, fireLit: world.fire.lit, cheerPulse });
     world.update(dt, time, night, camPos, sound, doFlash);

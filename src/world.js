@@ -975,17 +975,32 @@ export function buildWorld(scene, fx) {
     }
     // 흰 벤치 (3인용, 등받이 없음 — 카메라 쪽/바다 쪽 어느 방향으로도 앉을 수 있음)
     const BZ = Z0 + 2.0, BY = deckY;
-    const bench = new THREE.Group();
-    bench.add(box(3.3, 0.08, 0.56, white, 0, 0.41, 0));
-    bench.add(box(3.25, 0.05, 0.4, whiteSoft, 0, 0.34, 0));
-    for (const bx of [-1.5, 1.5]) { bench.add(box(0.1, 0.4, 0.5, white, bx, 0.2, 0)); bench.add(box(0.14, 0.06, 0.62, white, bx, 0.47, 0)); }
-    bench.position.set(X0, BY, BZ);
-    g.add(bench);
-    boxes.push({ minx: X0 - 1.8, maxx: X0 + 1.8, minz: BZ - 0.34, maxz: BZ + 0.34 });
+    // 2×2 좌석: 벤치 두 줄(뒤줄·앞줄), 한 줄에 두 명
+    const ROW_Z = [BZ - 0.5, BZ + 0.5];
+    for (const rz of ROW_Z) {
+      const bench = new THREE.Group();
+      bench.add(box(2.2, 0.08, 0.5, white, 0, 0.41, 0));
+      bench.add(box(2.15, 0.05, 0.36, whiteSoft, 0, 0.34, 0));
+      for (const bx of [-0.97, 0.97]) { bench.add(box(0.1, 0.4, 0.44, white, bx, 0.2, 0)); bench.add(box(0.14, 0.06, 0.56, white, bx, 0.47, 0)); }
+      bench.position.set(X0, BY, rz);
+      g.add(bench);
+      boxes.push({ minx: X0 - 1.2, maxx: X0 + 1.2, minz: rz - 0.3, maxz: rz + 0.3 });
+    }
     boxes.push({ minx: X0 - 0.8, maxx: X0 + 0.8, minz: Z0 - 0.4, maxz: Z0 + 0.4 });
     // 앉는 자리 세 곳 (루트 좌표)
     const seatTop = BY + 0.45;
-    const seats = [-0.95, 0, 0.95].map((dx) => ({ kind: 'bench', x: X0 + dx, z: BZ + 0.02, y: seatTop - 0.1, npc: null }));
+    const seats = [];
+    ROW_Z.forEach((rz, row) => [-0.55, 0.55].forEach((dx) => seats.push({ kind: 'bench', row, col: dx, x: X0 + dx, tx: X0 + dx, z: rz + 0.02, y: seatTop - 0.1, npc: null })));
+    // 한 줄에 한두 명이면 가운데로 모여 앉아요
+    const arrange = (dt) => {
+      for (let row = 0; row < 2; row++) {
+        const rs = seats.filter((s) => s.row === row), occ = rs.filter((s) => s.npc || s.player);
+        for (const s of rs) s.tx = X0 + s.col;
+        if (occ.length === 1) occ[0].tx = X0;
+        else if (occ.length === 2) { occ[0].tx = X0 - 0.55; occ[1].tx = X0 + 0.55; }
+        for (const s of rs) s.x += (s.tx - s.x) * (1 - Math.exp(-6 * dt));
+      }
+    };
     // 촬영 카메라 (삼각대) — 벤치에서 정면 7m
     const CZ = Z0 + 8.2;
     const tri = new THREE.Group();
@@ -1024,7 +1039,7 @@ export function buildWorld(scene, fx) {
     nightLights.push({ light, base: 14 });
     group.add(g);
     return {
-      x: X0, z: Z0, seats, deckY, bench: { x: X0, z: BZ }, camObj: { x: X0, z: CZ },
+      x: X0, z: Z0, seats, arrange, deckY, bench: { x: X0, z: BZ }, camObj: { x: X0, z: CZ },
       // 사진을 찍는 시점 (하트와 벤치가 한 화면에 들어오게)
       view: { px: X0, py: 1.55, pz: CZ - 0.35, tx: X0, ty: deckY + 1.55, tz: Z0 + 0.6, fov: 44 },
       glowMats, whiteMats, lampMat, countdown: false, flashT: 0
