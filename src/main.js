@@ -992,25 +992,15 @@ async function main() {
 
   // ── 시작 버튼 ──
   const startEl = $('#start');
-  // 입장 대신 재미있는 로딩: 바닷물 채우는 중… (끝나면 바로 바다로)
+  // 시작 화면: 로딩하는 동안 재미있는 문구가 돌고, 끝나면 서버만 골라서 바로 바다로
   const LOAD_MSGS = ['바닷물 채우는 중…', '모래사장 고르게 펴는 중…', '파라솔 활짝 여는 중…', '비치볼에 바람 넣는 중…', '수달 털 보송보송 말리는 중…', '파도 소리 맞추는 중…', '갈매기들 줄 세우는 중…', '컵라면 물 올리는 중…'];
-  function startLoading(done) {
-    const box = $('#loading'), msg = box.querySelector('.ld-msg'), bar = box.querySelector('.ld-bar b');
-    for (const el of startEl.querySelectorAll('.card > *')) if (el !== box && !el.matches('h2, .eyebrow')) el.hidden = true;
-    box.hidden = false;
-    const T = 3600, t0 = performance.now(); let last = -1;
-    const order = [0, ...LOAD_MSGS.slice(1).sort(() => Math.random() - 0.5)];
-    const tick = () => {
-      const k = Math.min(1, (performance.now() - t0) / T), i = Math.min(order.length - 1, Math.floor(k * 5));
-      if (i !== last) { last = i; msg.textContent = LOAD_MSGS[order[i]] || order[i]; }
-      bar.style.width = (k * k * (3 - 2 * k) * 100).toFixed(1) + '%';
-      if (k < 1) setTimeout(tick, 60); else { msg.textContent = '준비 끝! 출발~'; setTimeout(() => { box.hidden = true; for (const el of startEl.querySelectorAll('.card > *')) if (el !== box) el.hidden = false; done(); }, 350); }
-    };
-    tick();
-  }
+  const ld = { box: $('#loading'), msg: $('#loading .ld-msg'), bar: $('#loading .ld-bar b'), i: 0, p: 0 };
+  ld.timer = setInterval(() => { ld.i = (ld.i + 1) % LOAD_MSGS.length; ld.msg.textContent = LOAD_MSGS[ld.i]; }, 900);
+  ld.prog = setInterval(() => { ld.p += (0.92 - ld.p) * 0.06; ld.bar.style.width = (ld.p * 100).toFixed(1) + '%'; }, 120);
+  window.__loadDone = () => { clearInterval(ld.timer); clearInterval(ld.prog); ld.bar.style.width = '100%'; ld.msg.textContent = '준비 끝! 서버를 골라 주세요'; ld.box.classList.add('done'); };
   enterBtn.addEventListener('click', () => {
     audio.initAudio(); audio.resumeAudio();
-    if (entered) enterNow(); else startLoading(enterNow);
+    enterNow();
   });
   function enterNow() {
     startEl.hidden = true; helpOpen = false;
@@ -1056,7 +1046,7 @@ async function main() {
   }
   toggle('#set-others', 'others', true, (v) => { view.others = v; });
   toggle('#set-low', 'low', false, (v) => { lowMode = v; pixelRatio = v ? 1 : Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(pixelRatio); resize(); });
-  $('#btn-help').addEventListener('click', () => { enterBtn.textContent = '계속 놀기'; startEl.hidden = false; helpOpen = true; });
+  $('#btn-help').addEventListener('click', () => { enterBtn.textContent = '계속 놀기'; startEl.classList.remove('first'); startEl.hidden = false; helpOpen = true; });
 
   // ── 플레이어 물리 ──
   const tmp = new THREE.Vector3();
@@ -1658,7 +1648,7 @@ async function main() {
   requestAnimationFrame(loop);
 
   startStatus.textContent = `준비 완료 · 내 자리: ${spotKind === 'chair' ? '비치체어' : '비치타올'}`;
-  enterBtn.disabled = false; enterBtn.focus();
+  enterBtn.disabled = false; enterBtn.focus(); window.__loadDone?.();
 
   window.beach = {
     net, vg, fishing, drawBegin, drawAdd, drawEnd, drawRelease, remoteDraws, player, world, sky, vb, npcs, cam, avatar, scene, camera, spotPos, spotKind,

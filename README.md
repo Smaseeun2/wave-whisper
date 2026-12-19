@@ -9,7 +9,7 @@
 cd D:\myspace\beach
 npm start            # http://localhost:8081   (또는 python -m http.server 8081)
 ```
-`index.html` 을 더블클릭하면 열리지 않습니다(ES 모듈). 소리는 **입장하기 버튼을 누른 뒤** 켜집니다.
+`index.html` 을 더블클릭하면 열리지 않습니다(ES 모듈). 소리는 **바다로 가기 버튼을 누른 뒤** 켜집니다.
 
 시각을 바꿔 보려면 주소 뒤에 `?hour=` 를 붙이세요. 예) `http://localhost:8081/?hour=22` (밤), `?hour=18.8` (노을), 생략하면 지금 실제 시각.
 
