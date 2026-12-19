@@ -548,9 +548,6 @@ export function buildWorld(scene, fx) {
     l.position.set(fire.x, fy + 1.0, fire.z);
     group.add(l);
     fire.light = l;
-    const sg = sign('캠프파이어', { w: 2.6, h: 0.6, bg: '#4a2a14', font: 'bold 46px "Malgun Gothic",sans-serif' });
-    sg.position.set(fire.x + 3.8, fy + 1.4, fire.z + 3.4); sg.rotation.y = -0.6;
-    group.add(sg);
     fire.seats = [];
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2 + 0.3;
