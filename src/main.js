@@ -391,11 +391,6 @@ async function main() {
     player.rest = null; player.emote = kind; player.emoteT = kind === 'cheer' ? 1.7 : 1.8;
     if (kind === 'cheer') { sound.cheer(0.55); fx.confetti(new THREE.Vector3(player.pos.x, heightAt(player.pos.x, player.pos.z) + 1.8, player.pos.z), 14); }
   }
-  function makeWish() {
-    meteor.wish(); player.rest = null; player.emote = 'wish'; player.emoteT = 2.4; player.vel.set(0, 0, 0);
-    ui.toast('소원을 빌었어요', 2600);
-    fx.sparkle(new THREE.Vector3(player.pos.x, heightAt(player.pos.x, player.pos.z) + 1.4, player.pos.z), new THREE.Color(0xfff2b0), 16);
-  }
   function toggleLie() {
     if (player.swimming || player.tripT >= 0 || vb.active) return;
     if (player.rest) { player.rest = null; return; }
@@ -415,7 +410,6 @@ async function main() {
     if (mg.active && mg.freeze) return null;
     if (bb.active) return bb.cands(px, pz, night, false)[0];
     if (player.shower) return null;
-    if (meteor.wishable && !player.shellAct) return { score: -3, label: '소원 빌기', enabled: true, run: makeWish };
     if (fishing.active) return fishing.cands(px, pz, night, false)[0];
     if (vg.on) return { score: 0, label: '게임 나가기 (E)', enabled: true, run: leaveVg };
     if (vb.active) {
@@ -1603,7 +1597,7 @@ async function main() {
     if (bb.active) cam.pitch = Math.max(cam.pitch, 0.45);   // 폰에서 시야가 점점 내려가 친구들이 안 보이는 문제 방지
     wasBB = bb.active;
     updateSurfBoard(dt, time); shellActStep(dt, time);
-    meteor.update(dt, sky.state.isNight, entered && !mg.active && !pz.on);
+    meteor.update(dt, sky.state.isNight, entered);
     for (const s of [...world.photo.seats, ...(world.extraSeats ? world.extraSeats() : [])]) s.player = player.rest?.spot === s;
     world.photo.arrange(dt);
     updatePhoto(dt);

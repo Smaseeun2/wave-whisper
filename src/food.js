@@ -121,7 +121,7 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
   matC.forEach((c, i) => { for (let k = 0; k < 2; k++) { const r = cyl(0.11 + i * 0.03, 0.11 + i * 0.03, 0.7 + i * 0.25, std(c, { roughness: 0.85 }), -1.9 + i * 0.5 + k * 0.28, 1.4 + 0.11 + i * 0.03 + 0.03, 1.5, 14); r.rotation.z = Math.PI / 2; r.rotation.y = 0; shop.add(r); } });
   for (let i = 0; i < 6; i++) { const cn = makeCan(); cn.scale.setScalar(1.1); cn.position.set(0.4 + i * 0.22, 0.95 + 0.12, 1.5); shop.add(cn); const cn2 = makeCan(); cn2.scale.setScalar(1.1); cn2.position.set(0.4 + i * 0.22, 1.4 + 0.12, 1.5); shop.add(cn2); }
   for (let i = 0; i < 9; i++) { const cu = makeCup(); cu.scale.setScalar(0.82); cu.position.set(-0.5 + (i % 5) * 0.34 + (i > 4 ? 0.15 : 0), 1.85 + 0.13 * 0.82 + (i > 4 ? 0.22 : 0), 1.5); shop.add(cu); }
-  const sg = sign('🍜 은이네 슈퍼\n돗자리 · 콜라 · 컵라면', { w: 3.2, h: 0.95, bg: '#fff1d0', fg: '#b3261e', font: 'bold 50px "Malgun Gothic",sans-serif', post: false });
+  const sg = sign('🍜 은이네 슈퍼\n돗자리 · 콜라 · 컵라면', { w: 3.2, h: 0.95, bg: '#fff1d0', fg: '#b3261e', font: 'bold 50px "Malgun Gothic",sans-serif', post: false, shop: true });
   sg.position.set(0, 3.25, -2.0); sg.rotation.y = Math.PI; shop.add(sg);
   // 주인(안쪽에 서 있음)
   const vendor = createAnimal({ fur: 0xc9a77a }); vendor.setAccessory('hat', true); vendor.setAccessory('vest', false);

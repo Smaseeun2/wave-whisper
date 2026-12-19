@@ -277,10 +277,6 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     } else if (mode === 'getup') {
       lam = 7;
       tg.rigX = 0.6; tg.aL = [-1.0, 0, 0.3]; tg.aR = [-1.0, 0, -0.3]; tg.headX = 0.1;
-    } else if (mode === 'wish') {   // 별똥별에 소원 빌기: 두 손을 모으고 하늘을 올려다봐요
-      lam = 8;
-      tg.aL = [-1.55, 0.55, 0.05]; tg.aR = [-1.55, -0.55, -0.05];
-      tg.headX = -0.55; tg.bodyX = -0.05;
     } else if (mode === 'cheer') {
       const b = Math.abs(Math.sin(t * 9));
       tg.bodyY = b * 0.16;

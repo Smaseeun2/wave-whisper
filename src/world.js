@@ -64,10 +64,12 @@ function textTexture(text, w, h, bg, fg, font = 'bold 54px "Malgun Gothic","Noto
   return t;
 }
 
-export function sign(text, { w = 2.2, h = 1.0, bg = '#17395c', fg = '#ffffff', font, post = true } = {}) {
+export const SHOP_SIGNS = [];   // 밤에 불이 꺼지는 가게·대여소 간판 재질
+export function sign(text, { w = 2.2, h = 1.0, bg = '#17395c', fg = '#ffffff', font, post = true, shop = false } = {}) {
   const g = new THREE.Group();
   const tex = textTexture(text, 512, Math.round(512 * h / w), bg, fg, font);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.25 }));
+  if (shop) SHOP_SIGNS.push(face.material);
   face.position.z = 0.04;
   const back = box(w + 0.1, h + 0.1, 0.06, MAT.woodDark);
   // 앞뒤 양면에 같은 글자를 씀
@@ -473,7 +475,7 @@ export function buildWorld(scene, fx) {
         t.position.set(x + (i ? 0.1 : 0), 1.25 + i * 0.75, 1.38); g.add(t);
       });
       // 가격표 칠판
-      const board = sign('대여 목록\n튜브 · 선글라스\n모자 · 꽃목걸이\n1회 = 5분', { w: 1.15, h: 0.95, bg: '#1f3a33', fg: '#f4f1ea', font: 'bold 44px "Malgun Gothic",sans-serif', post: false });
+      const board = sign('대여 목록\n튜브 · 선글라스\n모자 · 꽃목걸이\n1회 = 5분', { w: 1.15, h: 0.95, bg: '#1f3a33', fg: '#f4f1ea', font: 'bold 44px "Malgun Gothic",sans-serif', post: false, shop: true });
       board.position.set(2.05, 1.7, 1.46); board.rotation.y = Math.PI; g.add(board);
       // 왼쪽 벽에 기댄 서프보드
       [0xff5d73, 0x2fb7c9].forEach((c, i) => {
@@ -500,7 +502,7 @@ export function buildWorld(scene, fx) {
         pts.forEach((p, i) => { if (i % 2) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: [0xffd166, 0xff8fab, 0x7ee0ff][i % 3] })); b.position.copy(p).add(new THREE.Vector3(0, -0.05, 0)); g.add(b); } });
       }
     }
-    const sg = sign('해수욕장 대여소\n튜브 · 선글라스 · 모자', { w: 3.6, h: 1.1, bg: '#ffc21a', fg: '#0b3a5a', font: 'bold 56px "Malgun Gothic",sans-serif', post: false });
+    const sg = sign('해수욕장 대여소\n튜브 · 선글라스 · 모자', { w: 3.6, h: 1.1, bg: '#ffc21a', fg: '#0b3a5a', font: 'bold 56px "Malgun Gothic",sans-serif', post: false, shop: true });
     sg.position.set(0, 3.9, -1.9);
     g.add(sg);
     const closed = sign('영업 종료\n내일 06:00', { w: 2.2, h: 0.9, bg: '#b3121b', font: 'bold 54px "Malgun Gothic",sans-serif', post: false });
@@ -516,7 +518,7 @@ export function buildWorld(scene, fx) {
     const l = new THREE.PointLight(0xffd9a0, 0, 14, 1.8);
     l.position.set(hut.x, hy + 3, hut.z - 1.2);
     group.add(l);
-    nightLights.push({ light: l, base: 22 });
+    // (대여소는 밤에 문을 닫아서 불을 켜지 않아요)
   }
 
   // ── 모닥불 ──
@@ -1104,6 +1106,7 @@ export function buildWorld(scene, fx) {
     for (const wm of winMats) wm.emissiveIntensity = n * 0.9;
     for (const wmat of photo.whiteMats) wmat.emissiveIntensity = 0.04 + 0.3 * (1 - n);
     for (const gm of photo.glowMats) gm.emissiveIntensity = 0.08 + n * 1.8;
+    for (const m of SHOP_SIGNS) m.emissiveIntensity = 0.25 * (1 - n) + 0.01;   // 가게·대여소는 밤에 불 꺼짐
     nightRope.visible = isNight;
     for (const o of nightOnly) o.visible = isNight;
     for (const c of nightCircles) c.r = isNight ? c.r0 : 0;

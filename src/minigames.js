@@ -1,5 +1,5 @@
 // 해변 미니게임 3종: 수박 깨기 / 튜브 고리 던지기 / 깃발 달리기
-// 모두 낮에만 열려요. 최고 기록은 localStorage 에 저장.
+// 밤에도 열려요. 최고 기록은 localStorage 에 저장.
 import * as THREE from 'three';
 import { heightAt } from './terrain.js';
 import { sign } from './world.js';
@@ -307,7 +307,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
       if (d > 2.4) continue;
       const bv = best[g.id === 'melon' ? 'melon' : g.id];
       const tail = bv === undefined ? '' : g.id === 'flag' || g.id === 'melon' ? ` (최고 ${bv}초)` : ` (최고 ${bv}점)`;
-      out.push({ score: d / 2.4 * 0.4, label: night ? '미니게임은 낮에만 열어요 (06–19시)' : g.name + ' 시작' + tail, enabled: !night, run: () => begin(g) });
+      out.push({ score: d / 2.4 * 0.4, label: g.name + ' 시작' + tail, enabled: true, run: () => begin(g) });
     }
     return out;
   };
