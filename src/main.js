@@ -419,7 +419,7 @@ async function main() {
     }
     // 스파클러 상자
     { const sb = world.sparklerBox, dsb = Math.hypot(px - sb.x, pz - sb.z);
-      if (dsb < 2.4) cands.push({ score: dsb / 2.4 * 0.5, label: night ? (player.sparkler ? '✨ 스파클러를 들고 있어요' : '✨ 스파클러 켜기') : '스파클러는 밤에 켤 수 있어요', enabled: night && !player.sparkler && !player.carry && !player.stick, run: lightSparkler }); }
+      if (dsb < 2.4 && night) cands.push({ score: dsb / 2.4 * 0.5, label: night ? (player.sparkler ? '✨ 스파클러를 들고 있어요' : '✨ 스파클러 켜기') : '스파클러는 밤에 켤 수 있어요', enabled: night && !player.sparkler && !player.carry && !player.stick, run: lightSparkler }); }
     // 나뭇가지
     for (const st of world.sticks) {
       if (st.held) continue;
@@ -435,7 +435,7 @@ async function main() {
     });
     // 불꽃놀이
     const dl = Math.hypot(px - world.launcher.x, pz - world.launcher.z);
-    if (dl < 3.4) cands.push({ score: dl / 3.4 * 0.8, label: night ? '🎆 불꽃 쏘기' : '불꽃놀이는 밤에 할 수 있어요', enabled: night, run: launchFirework });
+    if (dl < 3.4 && night) cands.push({ score: dl / 3.4 * 0.8, label: night ? '🎆 불꽃 쏘기' : '불꽃놀이는 밤에 할 수 있어요', enabled: night, run: launchFirework });
     // 불꽃 모양 아이콘
     if (night) for (const ic of world.launcher.icons) {
       const di = Math.hypot(px - ic.x, pz - ic.z);
@@ -447,7 +447,7 @@ async function main() {
         cands.push({ score: n.d / 3.2 * 0.5, label: busy ? '샤워실 사용 중' : (hands ? '손을 비우고 들어가세요' : '샤워하기'), enabled: !busy && !hands, run: () => enterShower(n.s) }); } }
     // 모닥불
     const df = Math.hypot(px - world.fire.x, pz - world.fire.z);
-    if (df < 5.0) cands.push({ score: df / 5.0 * 0.8, label: world.fire.lit ? '🔥 불 끄기' : (night ? '🔥 불 피우기' : '캠프파이어는 밤에 피울 수 있어요'), enabled: world.fire.lit || night, run: toggleFire });
+    if (df < 5.0 && (night || world.fire.lit)) cands.push({ score: df / 5.0 * 0.8, label: world.fire.lit ? '🔥 불 끄기' : (night ? '🔥 불 피우기' : '캠프파이어는 밤에 피울 수 있어요'), enabled: world.fire.lit || night, run: toggleFire });
     // 코트
     const rv = net.vball;
     if (rv && rv.owner !== net.myId && !vb.active && vb.inStartZone(player.pos)) {

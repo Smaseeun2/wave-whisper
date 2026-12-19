@@ -525,6 +525,9 @@ export function buildWorld(scene, fx) {
   }
 
   // ── 모닥불 ──
+  const nightOnly = [], nightCircles = [];   // 밤에만 생기는 것들 (캠프파이어·불꽃놀이·스파클러)
+  const mark = (c0, k0) => { nightOnly.push(...group.children.slice(c0)); for (const c of circles.slice(k0)) { c.r0 = c.r; nightCircles.push(c); } };
+  let _c0 = group.children.length, _k0 = circles.length;
   const fire = { ...PLACES.fire, lit: false, level: 0 };
   {
     const g = new THREE.Group();
@@ -564,6 +567,7 @@ export function buildWorld(scene, fx) {
   }
 
   // ── 불꽃놀이 발사대 ──
+  mark(_c0, _k0); _c0 = group.children.length; _k0 = circles.length;
   const launcher = { ...PLACES.launcher, cool: 0, shape: 'sphere', icons: [] };
   {
     const g = new THREE.Group();
@@ -788,6 +792,7 @@ export function buildWorld(scene, fx) {
     shells.make = makeShell;
   }
 
+  mark(_c0, _k0); _c0 = group.children.length; _k0 = circles.length;
   // ── 스파클러 상자 (밤) ──
   const sparklerBox = { x: PLACES.launcher.x - 3.4, z: PLACES.launcher.z + 0.4 };
   {
@@ -802,6 +807,33 @@ export function buildWorld(scene, fx) {
     circles.push({ x: sparklerBox.x, z: sparklerBox.z, r: 0.6 });
   }
 
+  mark(_c0, _k0);
+  // ── 밤 행사 홍보 포스터 (낮에도 보여요): 캠프파이어 · 불꽃놀이 · 스파클러 ──
+  {
+    const POS = [
+      { t: '캠프파이어', sub: '밤에만 활활!', ico: '🔥', a: '#3a1a08', b: '#e8590c' },
+      { t: '불꽃놀이', sub: '밤하늘에 펑!', ico: '🎆', a: '#0b1030', b: '#5a3fa8' },
+      { t: '스파클러', sub: '반짝반짝 흔들어요', ico: '✨', a: '#1a1240', b: '#c0467a' }
+    ];
+    const pg = new THREE.Group(), PX = 4, PZ = 43.6;
+    for (const x of [-2.1, 2.1]) pg.add(box(0.16, 2.9, 0.16, MAT.woodDark, x, 1.45, 0));
+    pg.add(box(4.6, 2.5, 0.12, MAT.woodDark, 0, 1.7, -0.02));
+    POS.forEach((P, i) => {
+      const c = document.createElement('canvas'); c.width = 320; c.height = 470; const g = c.getContext('2d');
+      const gr = g.createLinearGradient(0, 0, 0, 470); gr.addColorStop(0, P.a); gr.addColorStop(1, P.b); g.fillStyle = gr; g.fillRect(0, 0, 320, 470);
+      g.fillStyle = 'rgba(255,255,255,0.85)'; for (let k = 0; k < 26; k++) { g.beginPath(); g.arc((k * 97) % 320, (k * 53) % 200, 1.2 + (k % 3) * 0.8, 0, 7); g.fill(); }
+      g.strokeStyle = '#ffd166'; g.lineWidth = 8; g.strokeRect(10, 10, 300, 450);
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '150px sans-serif'; g.fillText(P.ico, 160, 190);
+      g.fillStyle = '#ffd166'; g.font = 'bold 54px "Malgun Gothic",sans-serif'; g.fillText(P.t, 160, 322);
+      g.fillStyle = '#fff'; g.font = 'bold 28px "Malgun Gothic",sans-serif'; g.fillText(P.sub, 160, 380);
+      g.fillStyle = '#ffd166'; g.font = 'bold 26px "Malgun Gothic",sans-serif'; g.fillText('밤 7시 ~ 아침 6시', 160, 424);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 1.94), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+      m.position.set(1.5 - i * 1.5, 1.7, -0.09); m.rotation.y = Math.PI; pg.add(m);
+    });
+    placeY(pg, PX, PZ, 0); group.add(pg);
+    circles.push({ x: PX - 2.1, z: PZ, r: 0.3 }, { x: PX + 2.1, z: PZ, r: 0.3 });
+  }
   // ── 해변 마을 배경 (보드워크 뒤편) ──
   const winMats = [];
   {
@@ -1077,6 +1109,8 @@ export function buildWorld(scene, fx) {
     for (const wmat of photo.whiteMats) wmat.emissiveIntensity = 0.04 + 0.3 * (1 - n);
     for (const gm of photo.glowMats) gm.emissiveIntensity = 0.08 + n * 1.8;
     nightRope.visible = isNight;
+    for (const o of nightOnly) o.visible = isNight;
+    for (const c of nightCircles) c.r = isNight ? c.r0 : 0;
     hut.closed.visible = isNight;
     if (court.sign) court.sign.userData.face.material.emissiveIntensity = 0.25 + n * 0.5;
   }
