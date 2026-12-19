@@ -177,7 +177,8 @@ async function main() {
   const vg = { on: false, hitCd: 0 };
   const playingVb = () => vb.active || vg.on;
   const CAPE_MS = 24 * 3600 * 1000;
-  const mg = createMinigames({ scene, world, fx, sound, player, isNight: () => sky.state.isNight, toast: (m, ms) => ui.toast(m, ms), giveMelon: () => giveMelon(), onSay: (t) => sayOtter(t, 3), onTrip: () => startTrip(), onCape: () => { try { localStorage.setItem('beach-cape', String(Date.now() + CAPE_MS)); } catch { /* 무시 */ } avatar.setAccessory('cape', true); } });
+  let spinT = -1;   // 무지개 수영복을 얻으면 두 바퀴 빙글빙글
+  const mg = createMinigames({ scene, world, fx, sound, player, isNight: () => sky.state.isNight, toast: (m, ms) => ui.toast(m, ms), giveMelon: () => giveMelon(), onSay: (t) => sayOtter(t, 3), onTrip: () => startTrip(), onCape: () => { spinT = 0; try { localStorage.setItem('beach-cape', String(Date.now() + CAPE_MS)); } catch { /* 무시 */ } avatar.setAccessory('cape', true); } });
   // 무지개 수영복은 24시간 동안만 입어요 (끝나면 사라져요)
   const capeLeft = () => { try { const v = localStorage.getItem('beach-cape'); if (!v) return 0; if (v === '1') { localStorage.setItem('beach-cape', String(Date.now() + CAPE_MS)); return CAPE_MS; } return Number(v) - Date.now(); } catch { return 0; } };
   if (capeLeft() > 0) avatar.setAccessory('cape', true); else { try { localStorage.removeItem('beach-cape'); } catch { /* 무시 */ } }
@@ -1448,7 +1449,9 @@ async function main() {
     else if (!player.onGround) mode = 'jump';
     else if (sp > 0.4) mode = (running || player.boostT > 0) && sp > 4 ? 'run' : 'walk';
     avatar.root.position.set(player.pos.x, y + (blower.active ? blower.lift : 0), player.pos.z);
-    avatar.root.rotation.y = player.yaw + (player.trick && player.trick.k === 2 ? Math.min(1, player.trick.t / 0.8) * Math.PI * 2 : 0);
+    let spinOff = 0;
+    if (spinT >= 0) { spinT += dt; const k = Math.min(1, spinT / 1.9); spinOff = k * k * (3 - 2 * k) * Math.PI * 4; if (k >= 1) spinT = -1; }
+    avatar.root.rotation.y = player.yaw + spinOff + (player.trick && player.trick.k === 2 ? Math.min(1, player.trick.t / 0.8) * Math.PI * 2 : 0);
     if (player.boostT > 0 && (mode === 'run' || mode === 'walk')) speedN = Math.min(speedN * 0.8, 1.6);
     avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: (!!player.carry && !vb.active) || fishing.carryPose || !!melonHeld, snack: food.snackHeld, snackEat: food.snackEating, wash: !!player.shower, shellTap: !!player.shellAct && !player.shellAct.cracked, board: surfBoard.visible && surfBoard.parent === avatar.root, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
     avatar.setTube(hasTube());
