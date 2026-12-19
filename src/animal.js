@@ -356,6 +356,7 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     if (st.snack && (mode === 'walk' || mode === 'run' || mode === 'idle' || mode === 'jump' || mode === 'sit')) {   // 새우과자를 든 오른손을 번쩍!
       if (st.snackEat) { const c = Math.abs(Math.sin(t * 9)); tg.aR = [-1.75 - c * 0.12, 0.1, -0.05]; tg.headX = 0.1 + c * 0.14; }   // 입으로 가져가 오독오독
       else tg.aR = [-2.85 + Math.sin(t * 3) * 0.06, 0, -0.18];
+      tg.aL = [-1.1, 0.35, 0.12];   // 왼손은 과자 봉지를 들어요
     }
     if (st.shellTap && mode === 'lie') {   // 배 위에 조개를 올리고 돌로 톡톡: 한 손은 조개를 받치고 한 손은 돌을 내려쳐요
       const sw = Math.abs(Math.sin(t * 2.6 * Math.PI * 0.5 * 2));
@@ -577,5 +578,5 @@ float mn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 
   // 1인칭(발 보기): 몸통·머리·팔·꼬리를 숨기고 다리와 발만 보여요
   function setFirstPerson(on) { for (const ch of body.children) ch.visible = on ? legs.some((l) => l.p === ch) : true; for (const l of legs) l.p.children[0].visible = !on; }   // 발만 보이게 (다리 숨김)
-  return { root, rig, update, setMud, setFirstPerson, get rightPaw() { return arms[1].paw; }, get mud() { return mud; }, getAccessories, say, setTube, setBlush, setName, setAccessory, setFur, holdSlot, eatSlot, tube, head, body, shadowMesh, get fur() { return mFur.color; } };
+  return { root, rig, update, setMud, setFirstPerson, get rightPaw() { return arms[1].paw; }, get leftPaw() { return arms[0].paw; }, get mud() { return mud; }, getAccessories, say, setTube, setBlush, setName, setAccessory, setFur, holdSlot, eatSlot, tube, head, body, shadowMesh, get fur() { return mFur.color; } };
 }

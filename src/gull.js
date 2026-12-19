@@ -69,3 +69,15 @@ export function makeShrimpStick() {
   for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.0172, 8, 6), M(0xe27a1f, 0.8)); e.position.x = s * 0.1; e.scale.set(0.6, 1, 1); g.add(e); }
   return g;
 }
+
+// 새우과자 봉지: 빨간 과자 봉지 (윗부분 주름 + 흰 라벨)
+export function makeSnackBag() {
+  const g = new THREE.Group(), red = M(0xd9262c, 0.45), white = M(0xfff4e0, 0.6);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.28, 0.06), red); g.add(body);
+  const puff = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), red); puff.scale.set(1, 0.5, 0.35); puff.position.y = 0.0; body.add(puff); puff.position.y = 0.0;
+  for (const y of [0.15, -0.15]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.035, 0.075), M(0xa81a20, 0.5)); c.position.y = y; g.add(c); }   // 위·아래 접힌 주름
+  const label = new THREE.Mesh(new THREE.CircleGeometry(0.06, 14), white); label.position.set(0, 0, 0.031); g.add(label);
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.03, 10), M(0xf08a2c, 0.6)); dot.position.set(0, 0, 0.033); g.add(dot);
+  const label2 = label.clone(); label2.rotation.y = Math.PI; label2.position.z = -0.031; g.add(label2);
+  return g;
+}

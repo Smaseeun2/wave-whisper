@@ -1,7 +1,7 @@
 // 멀티플레이: 서버(WebSocket)와 위치를 주고받고, 다른 접속자를 수달로 보여줘요.
 // 서버에 연결이 안 되면(로컬 정적 서버 등) 조용히 혼자 노는 모드로 동작해요.
 import { makeShell } from './shell.js';
-import { makeShrimpStick } from './gull.js';
+import { makeShrimpStick, makeSnackBag } from './gull.js';
 import * as THREE from 'three';
 import { heightAt } from './terrain.js';
 import { createAnimal, view } from './animal.js';
@@ -170,6 +170,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
     want(4, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.9, 6), new THREE.MeshStandardMaterial({ color: 0x8a6a3a })); m.rotation.x = Math.PI / 2.4; m.position.set(0.2, -0.1, 0.3); return m; }, r.a.root);
     want(5, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe6a0 })); m.position.set(0.3, 0.75, 0.55); return m; }, r.a.root);
     want(10, () => { const m = makeShrimpStick(); m.position.set(0, -0.16, 0.0); m.rotation.set(0, 0, Math.PI / 2); m.scale.setScalar(2.2); return m; }, r.a.rightPaw);
+    { const bg = hd === 10 ? (P.bag || (P.bag = (() => { const b = makeSnackBag(); b.position.set(0, -0.1, 0.07); b.rotation.set(0, 0.2, 0.15); r.a.leftPaw.add(b); return b; })())) : null; if (P.bag) P.bag.visible = !!bg; }
     const mel = want(6, () => { const m = makeMelonHalf(0.5); m.scale.setScalar(0.42); m.position.set(0, 0.04, 0.02); return m; }, slot);
     if (mel) setMelonWedges(mel, Math.max(1, hs));
     // 낚시: 낚싯대 + 찌 + 낚싯줄
