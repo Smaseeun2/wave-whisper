@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildTerrain, buildWater, heightAt, SWIM_FREE, SWIM_TUBE, WORLD } from './terrain.js';
 import { createSky, getHour, hourIsFixed } from './sky.js';
 import { createFX } from './fx.js';
-import { createAnimal, FUR_PALETTE } from './animal.js';
+import { createAnimal, FUR_PALETTE, view } from './animal.js';
 import { createMinigames } from './minigames.js';
 import { buildWorld, createBeachBall, SPOT_COLORS } from './world.js';
 import { SHAPES, iconCanvas } from './shapes.js';
@@ -38,6 +38,7 @@ async function main() {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
   catch { return fail('이 브라우저에서 WebGL 을 사용할 수 없습니다.'); }
+  let lowMode = false;
   let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(pixelRatio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -899,27 +900,30 @@ async function main() {
       ui.toast(isTouch ? '조이스틱으로 걸어 보세요 🌊' : 'WASD 로 걸어 보세요 🌊  바다 쪽으로 갈수록 파도 소리가 커져요', 4200);
     }
   });
-  // 파도 소리 크기
-  {
-    const wv = $('#wave-vol-input');
-    try { const v = localStorage.getItem('beach-wave-vol'); if (v !== null) wv.value = v; } catch { /* 무시 */ }
-    audio.setWaveVolume(Number(wv.value) / 100);
-    wv.addEventListener('input', () => { audio.setWaveVolume(Number(wv.value) / 100); try { localStorage.setItem('beach-wave-vol', wv.value); } catch { /* 무시 */ } });
-    wv.addEventListener('change', () => wv.blur());
-  }
-  // 기타 소리 크기 (연주 중일 때만 보임)
-  {
-    const gv = $('#guitar-vol-input');
-    try { const v = localStorage.getItem('beach-guitar-vol'); if (v !== null) gv.value = v; } catch { /* 무시 */ }
-    audio.setGuitarMaster(Number(gv.value) / 100);
-    gv.addEventListener('input', () => { audio.setGuitarMaster(Number(gv.value) / 100); try { localStorage.setItem('beach-guitar-vol', gv.value); } catch { /* 무시 */ } });
-    gv.addEventListener('change', () => gv.blur());
-  }
-  const soundBtn = $('#btn-sound'); let muted = false;
-  try { muted = localStorage.getItem('beach-muted') === '1'; } catch { /* 무시 */ }
-  const syncSound = () => { audio.setMuted(muted); soundBtn.textContent = muted ? '🔇' : '🔊'; };
+  // ── 설정 (? 안): 값은 이 기기에 저장돼요 ──
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('beach-' + k); return v === null ? d : v; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('beach-' + k, String(v)); } catch { /* 무시 */ } }
+  };
+  const soundBtn = $('#btn-sound'); let muted = store.get('muted', '0') === '1';
+  const setSoundChk = $('#set-sound');
+  const syncSound = () => { audio.setMuted(muted); soundBtn.textContent = muted ? '🔇' : '🔊'; setSoundChk.checked = !muted; store.set('muted', muted ? 1 : 0); };
   syncSound();
-  soundBtn.addEventListener('click', () => { muted = !muted; syncSound(); try { localStorage.setItem('beach-muted', muted ? '1' : '0'); } catch { /* 무시 */ } });
+  soundBtn.addEventListener('click', () => { muted = !muted; syncSound(); });
+  setSoundChk.addEventListener('change', () => { muted = !setSoundChk.checked; syncSound(); });
+  const slider = (id, key, apply, def = 100) => {
+    const el = $(id), out = el.parentElement.querySelector('output');
+    el.value = store.get(key, def);
+    const run = () => { apply(Number(el.value) / 100); out.textContent = el.value + '%'; store.set(key, el.value); };
+    run(); el.addEventListener('input', run);
+  };
+  slider('#master-vol-input', 'master-vol', audio.setMasterVolume);
+  slider('#wave-vol-input', 'wave-vol', audio.setWaveVolume);
+  slider('#guitar-vol-input', 'guitar-vol', audio.setGuitarMaster);
+  const toggle = (id, key, def, apply) => { const el = $(id); el.checked = store.get(key, def ? '1' : '0') === '1'; apply(el.checked); el.addEventListener('change', () => { apply(el.checked); store.set(key, el.checked ? 1 : 0); }); };
+  toggle('#set-names', 'names', true, (v) => { view.names = v; $('#me').style.display = v ? '' : 'none'; });
+  toggle('#set-others', 'others', true, (v) => { view.others = v; });
+  toggle('#set-low', 'low', false, (v) => { lowMode = v; pixelRatio = v ? 1 : Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(pixelRatio); resize(); });
   $('#btn-help').addEventListener('click', () => { enterBtn.textContent = '계속 놀기'; startEl.hidden = false; helpOpen = true; });
 
   // ── 플레이어 물리 ──
@@ -991,7 +995,7 @@ async function main() {
   createDock(scene, world);
   const surfBoard = createSurfboard(); surfBoard.visible = false; scene.add(surfBoard);
   // 바나나보트: 모터보트가 끌어 주는 30초 어트랙션 (src/banana.js)
-  const bb = createBananaRide({ scene, fx, sound, player, avatar, toast: (t, ms) => ui.toast(t, ms), isNight: () => sky.state.isNight, startRescue });
+  const bb = createBananaRide({ scene, fx, sound, player, avatar, toast: (t, ms) => ui.toast(t, ms), isNight: () => sky.state.isNight, startRescue, getNet: () => net });
   const extraSeats = createExtraSeats({ scene, world });   // 보드워크 벤치 + 흔들그네
   // 해변 가게: 돗자리 · 콜라 · 컵라면 (src/food.js)
   const food = createFood({ scene, world, fx, sound, player, avatar, toast: (t, ms) => ui.toast(t, ms), isNight: () => sky.state.isNight, showRewardedAd,
@@ -1361,7 +1365,6 @@ async function main() {
     const gt = npcs.guitarist;
     if (gt.playing && !guitarOn) { audio.startGuitar(); guitarOn = true; }
     else if (!gt.playing && guitarOn) { audio.stopGuitar(); guitarOn = false; }
-    $('#guitar-vol').hidden = !(gt.playing && Math.hypot(player.pos.x - gt.pos.x, player.pos.z - gt.pos.z) < 40);
     if (guitarOn) { const d = Math.hypot(player.pos.x - gt.pos.x, player.pos.z - gt.pos.z); const att = Math.exp(-Math.max(0, d - 2) / 6.5); audio.setGuitarVolume(att < 0.01 ? 0 : att, d); }
     // 불꽃 모양 막대
     const nearL = isNight && Math.hypot(player.pos.x - world.launcher.x - 6, player.pos.z - world.launcher.z) < 11;
@@ -1428,7 +1431,7 @@ async function main() {
     } else ui.prompt(null);
 
     // 느린 기기는 해상도를 낮춤
-    if (entered && pixelRatio > 1) {
+    if (entered && pixelRatio > 1 && !lowMode) {
       frames++; if (dt > 1 / 38) slow++;
       if (frames === 120) { if (slow > 70) { pixelRatio = 1; renderer.setPixelRatio(1); resize(); } frames = 0; slow = 0; }
     }

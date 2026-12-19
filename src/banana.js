@@ -16,7 +16,7 @@ const RUN_T = 30, DANGER_T = 20, NEED_TAPS = 6, CHAL_T = 2.4;
 const CHAL_AT = [21.3, 24.2, 27.1];
 const BUMP_AT = [6.2, 10.0, 13.6, 17.2];
 
-export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNight, startRescue }) {
+export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNight, startRescue, getNet }) {
   const root = new THREE.Group(); scene.add(root);
   const banana = createBananaBoat(), motor = createMotorBoat();
   root.add(banana, motor);
@@ -42,8 +42,11 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
     phase: 'idle',      // idle | lobby | count | run | return | dock
     t: 0, cd: 0, riders: [], N: 0, joinT: 0,
     wp: null, wpT: 0, hop: 0, bumpI: 0, chalI: 0, ch: null,
-    from: null, k: 0, wake: 0, snd: 0, over: false, playerState: 'none'   // none | seat | fly
+    from: null, k: 0, wake: 0, snd: 0, over: false, playerState: 'none',   // none | seat | fly
+    role: 'none',       // none | owner(내가 운행 담당) | guest(친구 보트에 같이 탐)
+    cn: 0, bc: 0, lastCn: 0, lastBc: 0, joinWait: 0, pub: false, pubT: 0, started: false
   };
+  const netNow = () => (getNet ? getNet() : null);
 
   // ── 화면 UI ──
   const el = document.createElement('div'); el.id = 'bb'; el.hidden = true;
@@ -67,19 +70,19 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
 
   // ── 탑승자 ──
   const me = () => S.riders.find((r) => r.isPlayer);
-  function addRider(isPlayer) {
+  function addRider(isPlayer, remoteId = 0) {
     const order = [2, 1, 3, 0, 4];
     const used = new Set(S.riders.map((r) => r.seat));
     const seat = order.find((s) => !used.has(s));
     let a;
     if (isPlayer) a = avatar;
-    else { a = pool.find((p) => !S.riders.some((r) => r.a === p)); }
-    const r = { isPlayer, a, seat, ready: false, readyT: isPlayer ? 0 : rnd(0.9, 3.2), state: 'seat', ph: rnd(0, 6), fly: null, gone: 0 };
+    else if (!remoteId) { a = pool.find((p) => !S.riders.some((r) => r.a === p)); }
+    const r = { isPlayer, remote: remoteId, a, seat, ready: false, readyT: isPlayer ? 0 : (remoteId ? 1e9 : rnd(0.9, 3.2)), state: 'seat', ph: rnd(0, 6), fly: null, gone: 0 };
     S.riders.push(r);
-    a.root.visible = true; a.setAccessory('vest', true); a.setAccessory('helmet', true);
+    if (a) { a.root.visible = true; a.setAccessory('vest', true); a.setAccessory('helmet', true); }
     return r;
   }
-  const seatWorld = (i, out) => { const s = seatsLocal[i]; out.set(0, s.y - 0.1, s.z); banana.localToWorld(out); return out; };
+  const seatWorld = (i, out) => { const s = seatsLocal[i < 0 ? 2 : i]; out.set(0, s.y - 0.1, s.z); banana.localToWorld(out); return out; };
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
   function renderUI() {
@@ -116,7 +119,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
 
   // ── 흐름 ──
   function board() {
-    S.phase = 'lobby'; S.t = 0; S.over = false; S.riders = []; S.ch = null; S.bumpI = 0; S.chalI = 0;
+    S.role = 'owner'; S.phase = 'lobby'; S.t = 0; S.over = false; S.riders = []; S.ch = null; S.bumpI = 0; S.chalI = 0; S.started = false;
     S.N = 2 + Math.floor(Math.random() * 4); S.joinT = 1.1;
     for (const a of pool) a.root.visible = false;
     addRider(true);
@@ -127,7 +130,8 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
     fx.sparkle(new THREE.Vector3(B.x, 0.8, B.z), new THREE.Color(0xffe066), 10);
   }
   function disband() {   // 출발 전에 내림
-    for (const r of S.riders) if (!r.isPlayer) r.a.root.visible = false;
+    for (const r of S.riders) if (!r.isPlayer && r.a) r.a.root.visible = false;
+    S.role = 'none';
     S.riders = []; S.phase = 'idle'; S.ch = null;
     leaveToShore();
   }
@@ -138,7 +142,47 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
     renderUI();
   }
   function toggleReady() { const r = me(); if (r && (S.phase === 'lobby' || S.phase === 'count')) { r.ready = !r.ready; sound.pickup?.(); } }
-  function leave() { if (S.phase === 'lobby' || S.phase === 'count') disband(); }
+  function leave() { if (S.phase === 'lobby' || S.phase === 'count') { if (S.role === 'guest') guestLeave(); else disband(); } }
+
+  // ── 친구 보트에 같이 타기 (guest) ──
+  function boardGuest() {
+    const net = netNow(), nb = net && net.boat;
+    if (!nb || nb.ph !== 'lobby') return;
+    S.role = 'guest'; S.phase = 'lobby'; S.riders = []; S.ch = null; S.over = false; S.started = false; S.joinWait = 3.5;
+    S.lastCn = nb.cn; S.lastBc = nb.bc;
+    for (const a of pool) a.root.visible = false;
+    const r = addRider(true); r.seat = -1;
+    S.playerState = 'seat';
+    player.rest = null; player.emote = null; player.vel.set(0, 0, 0);
+    toast('🍌 친구의 바나나보트에 같이 탔어요! 구명조끼와 헬멧을 착용했어요', 3000);
+    sound.ding?.();
+  }
+  function guestLeave(msg) {
+    for (const r of S.riders) if (!r.isPlayer && r.a) r.a.root.visible = false;
+    S.role = 'none'; S.riders = []; S.phase = 'idle'; S.ch = null;
+    if (msg) toast(msg, 2200);
+    if (S.playerState === 'seat') leaveToShore();
+  }
+  function syncGuestRiders(bs, net) {
+    const mine = me(); const keep = mine ? [mine] : [];
+    const used = new Set();
+    for (const e of bs.r) {
+      const [id, seat, ready, st] = e;
+      if (id === net.myId) { if (mine) mine.seat = seat; continue; }
+      const key = id > 0 ? id : 'n' + seat;
+      let r = S.riders.find((x) => x.key === key);
+      if (!r) {
+        r = id > 0 ? { isPlayer: false, remote: id, a: null, seat, ready: false, state: 'seat', ph: 0, fly: null, gone: 0 } : (() => { const x = addRider(false); x.readyT = 1e9; return x; })();
+        r.key = key;
+      }
+      r.seat = seat; r.ready = !!ready;
+      if (st === 1 && r.state === 'seat') { r.state = 'out'; if (r.a) r.a.root.visible = false; }
+      keep.push(r); used.add(r);
+    }
+    for (const r of S.riders) if (!r.isPlayer && !used.has(r) && r.a) r.a.root.visible = false;
+    S.riders = keep;
+  }
+
 
   function nextWaypoint() {
     for (let i = 0; i < 12; i++) {
@@ -148,7 +192,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
     return { x: clamp(-M.x, -70, 70), z: -34 };
   }
   function bump(big) {
-    S.hop = 1;
+    S.hop = 1; S.bc++;
     B.roll += rnd(-0.25, 0.25);
     sound.splash?.(0.9);
     tmp.set(0, 0, 0); banana.localToWorld(tmp); tmp.y = 0.1; fx.splash(tmp, 12, 1.5);
@@ -157,6 +201,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
   function startChallenge() {
     // 균형 잡기: 수달이 한쪽(lean -1 왼쪽 ~ +1 오른쪽)으로 쏠리며 허둥대요. 반대쪽 키를 눌러 가운데로 되돌려요.
     S.ch = { t: 4, lean: (Math.random() < 0.5 ? -1 : 1) * 0.42, taps: 0, sweat: 0 };
+    S.cn++;
     bump(true);
     sound.whistle?.();
   }
@@ -180,7 +225,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
       if (ok) { toast('✅ 균형 유지! 안 떨어졌어요', 1400); sound.cheer?.(0.4); }
       else { fling(m, side); toast('💦 앗! 떨어졌어요!', 1800); }
     }
-    for (const r of S.riders) if (!r.isPlayer && r.state === 'seat' && Math.random() < 0.36) fling(r, Math.random() < 0.5 ? 'L' : 'R');
+    if (S.role !== 'guest') for (const r of S.riders) if (!r.isPlayer && !r.remote && r.a && r.state === 'seat' && Math.random() < 0.36) fling(r, Math.random() < 0.5 ? 'L' : 'R');
   }
   const allOut = () => S.riders.every((r) => r.state !== 'seat');
 
@@ -194,6 +239,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
       r.state = 'out';
       startRescue();
       toast('🛟 구조대원이 오고 있어요!', 2600);
+      if (S.role === 'guest') { for (const x of S.riders) if (!x.isPlayer && x.a) x.a.root.visible = false; S.role = 'none'; S.riders = []; S.phase = 'idle'; }
     } else { r.state = 'swim'; r.gone = 1.8; }
   }
 
@@ -251,6 +297,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
 
   function updateRiders(dt, time) {
     for (const r of S.riders) {
+      if (!r.a) continue;
       if (r.state === 'seat') {
         seatWorld(r.seat, tmp);
         r.a.root.position.copy(tmp);
@@ -279,17 +326,100 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
     }
   }
 
+  function wakeFx(dt) {
+    S.wake -= dt; S.snd -= dt;
+    if (M.speed > 2.5 && S.wake <= 0) {
+      S.wake = 0.06;
+      tmp.set(0, 0, -2.2); motor.localToWorld(tmp); tmp.y = 0.05; fx.splash(tmp, 3, 0.6 + M.speed / 14);
+      tmp.set(0, 0, -2.6); banana.localToWorld(tmp); tmp.y = 0.05; fx.splash(tmp, 2, 0.5 + B.speed / 16);
+    }
+    if (S.snd <= 0 && M.speed > 5) { S.snd = 0.5; sound.splash?.(clamp(M.speed / 18, 0.2, 0.7)); }
+  }
+
+  // 친구(guest)가 같은 보트에 타려 하면 자리를 배정 (출발 전에만)
+  function syncRemotes(net) {
+    const want = new Set();
+    for (const id of net.remotes.keys()) { const raw = net.raw(id); if (raw && raw.bj) want.add(id); }
+    for (const r of [...S.riders]) {
+      if (!r.remote) continue;
+      const raw = net.raw(r.remote);
+      if (!raw || !raw.bj) {
+        if (S.phase === 'lobby' || S.phase === 'count') S.riders.splice(S.riders.indexOf(r), 1); else r.state = 'out';
+      } else { r.ready = !!raw.br; if (S.phase === 'run' || S.phase === 'return') r.state = raw.bo ? 'out' : 'seat'; }
+    }
+    if (S.phase === 'lobby') {
+      for (const id of want) {
+        if (S.riders.length >= 5) break;
+        if (!S.riders.some((r) => r.remote === id)) { addRider(false, id); S.N = Math.max(S.N, S.riders.length); sound.pickup?.(); fx.sparkle(new THREE.Vector3(B.x, 0.8, B.z), new THREE.Color(0xffffff), 6); }
+      }
+    }
+  }
+
+  // 친구가 운행 중인 보트를 따라가기 (guest): 위치·단계는 친구 쪽 상태를 그대로 받아요
+  function guestStep(dt, net) {
+    const bs = net && net.boat;
+    if (!bs || bs.owner === net.myId) {   // 운행 끝(또는 친구가 나감)
+      if (S.playerState === 'seat') { toast('🍌 즐거웠어요! 또 타러 오세요', 2200); guestLeave(); }
+      return;
+    }
+    S.phase = bs.ph; S.cd = bs.cd; S.N = bs.N; S.started = !!bs.st;
+    const k = 1 - Math.exp(-14 * dt);
+    B.x += (bs.B[0] - B.x) * k; B.z += (bs.B[1] - B.z) * k; B.yaw = lerpAngle(B.yaw, bs.B[2], k); B.speed = bs.B[3];
+    M.x += (bs.M[0] - M.x) * k; M.z += (bs.M[1] - M.z) * k; M.yaw = lerpAngle(M.yaw, bs.M[2], k); M.speed = bs.M[3]; M.roll += ((bs.M[4] || 0) - M.roll) * k;
+    syncGuestRiders(bs, net);
+    const m = me();
+    if (m && m.seat < 0) { S.joinWait -= dt; if (S.joinWait <= 0) { guestLeave('자리가 없어서 못 탔어요'); return; } }
+    if (bs.bc !== S.lastBc) { S.lastBc = bs.bc; if (S.phase === 'run') bump(false); }
+    if (bs.cn !== S.lastCn) {
+      S.lastCn = bs.cn;
+      if (S.phase === 'run' && m && m.state === 'seat' && !S.ch) { S.ch = { t: 4, lean: (Math.random() < 0.5 ? -1 : 1) * 0.42, taps: 0, sweat: 0 }; sound.whistle?.(); }
+    }
+    if (S.phase === 'run') stepChallenge(dt);
+    else S.ch = null;
+    if (S.phase === 'run' || S.phase === 'return') wakeFx(dt);
+  }
+
+  // 내 상태 알리기 + (운행을 맡았다면) 보트 상태 방송
+  function publish(dt, net) {
+    if (!net) return;
+    const m = me();
+    net.flags.bj = S.playerState !== 'none' ? 1 : 0;
+    net.flags.br = m && m.ready ? 1 : 0;
+    net.flags.bo = m && m.state !== 'seat' ? 1 : 0;
+    if (S.role === 'owner' && S.phase !== 'idle') {
+      S.pubT -= dt;
+      if (S.pubT <= 0) {
+        S.pubT = 0.1; S.pub = true;
+        net.sendBoat({ ph: S.phase, cd: S.cd, N: S.N, cn: S.cn, bc: S.bc, st: S.started ? 1 : 0, B: [B.x, B.z, B.yaw, B.speed], M: [M.x, M.z, M.yaw, M.speed, M.roll],
+          r: S.riders.map((r) => [r.isPlayer ? (net.myId || 0) : (r.remote || -1), r.seat, r.ready ? 1 : 0, r.state === 'seat' ? 0 : 1]) });
+      }
+    } else if (S.pub) { S.pub = false; net.sendBoat({ ph: 'idle' }); }
+  }
+
+  function stepChallenge(dt) {
+    if (S.ch) {
+      const c = S.ch, m = me();
+      c.t -= dt;
+      c.lean += Math.sign(c.lean || 1) * (0.5 + 0.12 * (4 - c.t)) * dt;   // 가만히 있으면 점점 더 쏠려요
+      const gone = !(m && m.state === 'seat');
+      if (!gone && Math.abs(c.lean) >= 1) resolveChallenge(false, c.lean < 0 ? 'L' : 'R');
+      else if (gone || (c.taps > 0 && Math.abs(c.lean) < 0.1) || c.t <= 0) resolveChallenge(gone || Math.abs(c.lean) < 0.35, c.lean < 0 ? 'L' : 'R');
+    }
+  }
+
   function update(dt, time) {
+    const net = netNow();
     sound.motor?.(S.phase === 'count' || S.phase === 'run' || S.phase === 'return' ? 1 : 0, M.speed);
     // 밤이 되면 운행 종료
-    if ((S.phase === 'lobby' || S.phase === 'count') && isNight() && S.playerState === 'seat') { toast('🌙 해가 졌어요. 바나나보트는 낮에만 운행해요'); disband(); }
-    if (S.phase === 'lobby' || S.phase === 'count') {
+    if (S.role !== 'guest' && (S.phase === 'lobby' || S.phase === 'count') && isNight() && S.playerState === 'seat') { toast('🌙 해가 졌어요. 바나나보트는 낮에만 운행해요'); disband(); }
+    if (S.role !== 'guest' && (S.phase === 'lobby' || S.phase === 'count')) {
       const mr = me();
+      if (net) syncRemotes(net);
       if (S.phase === 'lobby') {
         S.joinT -= dt;
         if (S.riders.length < S.N && S.joinT <= 0) { const r = addRider(false); S.joinT = rnd(0.9, 2.1); fx.sparkle(new THREE.Vector3(B.x, 0.8, B.z), new THREE.Color(0xffffff), 6); sound.pickup?.(); void r; }
       }
-      for (const r of S.riders) if (!r.isPlayer && !r.ready) { r.readyT -= dt; if (r.readyT <= 0) r.ready = true; }
+      for (const r of S.riders) if (!r.isPlayer && !r.remote && !r.ready) { r.readyT -= dt; if (r.readyT <= 0) r.ready = true; }
       const full = S.riders.length >= S.N && S.riders.length >= 2;
       const allReady = full && S.riders.every((r) => r.ready);
       if (S.phase === 'lobby' && allReady) { S.phase = 'count'; S.cd = 3; sound.whistle?.(); }
@@ -299,6 +429,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
       }
       void mr;
     }
+    if (S.role !== 'guest') {
     if (S.phase === 'run') {
       // 흰 부표 밖으로 나가는 구간은 시간에 넣지 않고, 바나나보트가 부표를 넘으면 그때부터 30초
       if (!S.started) {
@@ -312,14 +443,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
       // 파도에 튕김(20초 전: 구경만) / 20초 이후: 균형 도전
       if (S.started && S.bumpI < BUMP_AT.length && S.t >= BUMP_AT[S.bumpI]) { S.bumpI++; bump(false); }
       if (S.started && S.chalI < CHAL_AT.length && S.t >= CHAL_AT[S.chalI] && !S.ch) { S.chalI++; startChallenge(); }
-      if (S.ch) {
-        const c = S.ch, m = me();
-        c.t -= dt;
-        c.lean += Math.sign(c.lean || 1) * (0.5 + 0.12 * (4 - c.t)) * dt;   // 가만히 있으면 점점 더 쏠려요
-        const gone = !(m && m.state === 'seat');
-        if (!gone && Math.abs(c.lean) >= 1) resolveChallenge(false, c.lean < 0 ? 'L' : 'R');
-        else if (gone || (c.taps > 0 && Math.abs(c.lean) < 0.1) || c.t <= 0) resolveChallenge(gone || Math.abs(c.lean) < 0.35, c.lean < 0 ? 'L' : 'R');
-      }
+      stepChallenge(dt);
       if ((S.started && S.t >= RUN_T) || allOut()) { S.over = allOut(); S.ch = null; S.phase = 'return'; toast(S.over ? '🍌 모두 떨어져서 종료!' : '⏱️ 30초 끝! 해안으로 돌아가요', 2400); sound.whistle?.(); }
     } else if (S.phase === 'return') {
       motorAI(dt, 4.5, { x: mhome.x, z: mhome.z - 6 });
@@ -329,26 +453,21 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
       const yr = rope_follow(dt);
       B.roll += clamp(-yr * 0.08 * Math.min(B.speed / 10, 1.4), -0.35, 0.35) * Math.min(1, dt * 6);
       // 물보라
-      S.wake -= dt; S.snd -= dt;
-      if (M.speed > 2.5 && S.wake <= 0) {
-        S.wake = 0.06;
-        tmp.set(0, 0, -2.2); motor.localToWorld(tmp); tmp.y = 0.05; fx.splash(tmp, 3, 0.6 + M.speed / 14);
-        tmp.set(0, 0, -2.6); banana.localToWorld(tmp); tmp.y = 0.05; fx.splash(tmp, 2, 0.5 + B.speed / 16);
-      }
-      if (S.snd <= 0 && M.speed > 5) { S.snd = 0.5; sound.splash?.(clamp(M.speed / 18, 0.2, 0.7)); }
     }
+    if (S.phase === 'run' || S.phase === 'return') wakeFx(dt);
     if (S.phase === 'dock') {
       S.k = Math.min(1, S.k + dt / 1.6); const e = S.k * S.k * (3 - 2 * S.k), F = S.from;
       B.x = F.B.x + (home.bx - F.B.x) * e; B.z = F.B.z + (home.bz - F.B.z) * e; B.yaw = F.B.yaw + Math.atan2(Math.sin(home.yaw - F.B.yaw), Math.cos(home.yaw - F.B.yaw)) * e;
       M.x = F.M.x + (mhome.x - F.M.x) * e; M.z = F.M.z + (mhome.z - F.M.z) * e; M.yaw = F.M.yaw + Math.atan2(Math.sin(mhome.yaw - F.M.yaw), Math.cos(mhome.yaw - F.M.yaw)) * e;
       M.speed *= 0.9; B.speed *= 0.9;
       if (S.k >= 1) {
-        for (const r of S.riders) if (!r.isPlayer) r.a.root.visible = false;
+        for (const r of S.riders) if (!r.isPlayer && r.a) r.a.root.visible = false;
         const m = me();
         if (m && m.state === 'seat' && S.playerState === 'seat') { toast('🍌 즐거웠어요! 또 타러 오세요', 2200); leaveToShore(); }
-        S.riders = []; S.phase = 'idle'; S.over = false;
+        S.riders = []; S.phase = 'idle'; S.over = false; S.role = 'none';
       }
     }
+    } else guestStep(dt, net);
 
     placeBoats(dt, time);
     updateRiders(dt, time);
@@ -366,6 +485,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
       const m = me(); if (m && m.fly) player.pos.set(m.fly.p.x, 0, m.fly.p.z);
       api.camYaw = B.yaw + Math.PI;
     }
+    publish(dt, net);
     renderUI();
   }
 
@@ -380,6 +500,12 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
     }
     const d = Math.hypot(px - B.x, pz - B.z);
     if (d > 11) return [];
+    const net = netNow(), nb = net && net.boat;
+    if (nb && nb.owner !== net.myId) {   // 친구가 운행 중인 보트
+      const can = nb.ph === 'lobby' && nb.r.length < 5 && !night && !busyHands;
+      const label2 = nb.ph !== 'lobby' ? '🍌 친구들이 타고 있어요 (끝나면 탈 수 있어요)' : (nb.r.length >= 5 ? '🍌 자리가 꽉 찼어요' : (busyHands ? '손을 비우고 타세요 (공·나뭇가지·스파클러)' : '🍌 바나나보트 같이 타기'));
+      return [{ score: d / 11 * 0.45, label: label2, enabled: can, run: boardGuest }];
+    }
     const label = night ? '바나나보트는 낮에만 운행해요 (06–19시)' : (S.phase !== 'idle' ? '🍌 지금은 운행 중이에요 (잠시 기다려요)' : (busyHands ? '손을 비우고 타세요 (공·나뭇가지·스파클러)' : '🍌 바나나보트 타기'));
     return [{ score: d / 11 * 0.45, label, enabled: !night && S.phase === 'idle' && !busyHands, run: board }];
   };

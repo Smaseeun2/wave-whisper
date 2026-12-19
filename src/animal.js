@@ -19,6 +19,9 @@ const POM_COLORS = [[0xff4d6d, 0xffffff], [0xffd166, 0xff7a00], [0x4cc9f0, 0xfff
 let POM_MATS = null;
 const damp = (a, b, lambda, dt) => a + (b - a) * (1 - Math.exp(-lambda * dt));
 
+// 화면 설정(닉네임 표시 등) — 모든 수달이 공유
+export const view = { names: true };
+
 export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, guitar = false } = {}) {
   const root = new THREE.Group();     // 위치/방향
   const rig = new THREE.Group();      // 포즈 회전(넘어짐, 눕기, 수영)
@@ -215,6 +218,7 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
 
   // st: { mode, speed(0~1.5), t, carry, hit(0~1), air(bool) }
   function update(dt, st) {
+    if (nameSprite) nameSprite.visible = view.names;
     const t = st.t;
     const speed = st.speed || 0;
     const side = [-1, 1];

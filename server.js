@@ -28,6 +28,9 @@ const server = http.createServer((req, res) => {
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
 const players = new Map();   // id → 상태
 let nextId = 1;
+let boat = null;   // 바나나보트: 운행을 맡은 접속자(owner)가 보내는 상태 하나
+const PHASES = new Set(['lobby', 'count', 'run', 'return', 'dock']);
+const arr = (a, n, lo, hi) => (Array.isArray(a) ? a.slice(0, n).map((v) => num(v, lo, hi)) : []);
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0);
 
 wss.on('connection', (ws) => {
@@ -39,6 +42,18 @@ wss.on('connection', (ws) => {
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', (data) => {
     let m; try { m = JSON.parse(data.toString()); } catch { return; }
+    if (m && m.t === 'b') {   // 바나나보트 상태
+      const b = m.b;
+      if (!b || b.ph === 'idle') { if (boat && boat.owner === id) boat = null; return; }
+      if (boat && boat.owner !== id) return;
+      if (!PHASES.has(b.ph)) return;
+      boat = {
+        owner: id, ph: b.ph, cd: num(b.cd, 0, 10), N: num(b.N, 0, 5) | 0, cn: num(b.cn, 0, 1e6) | 0, bc: num(b.bc, 0, 1e6) | 0, st: b.st ? 1 : 0,
+        B: arr(b.B, 6, -1000, 1000), M: arr(b.M, 5, -1000, 1000),
+        r: (Array.isArray(b.r) ? b.r.slice(0, 5) : []).map((x) => arr(x, 4, -1, 1e6))
+      };
+      return;
+    }
     if (!m || m.t !== 's') return;
     players.set(id, {
       id,
@@ -50,24 +65,26 @@ wss.on('connection', (ws) => {
       s: num(m.s, 0, 10),
       tb: m.tb ? 1 : 0,
       e: Array.isArray(m.e) ? [num(m.e[0], 0, 3) | 0, num(m.e[1], 0, 1)] : 0,
-      c: Array.isArray(m.c) ? [num(m.c[0], 0, 6) | 0, num(m.c[1], 0, 1)] : 0
+      c: Array.isArray(m.c) ? [num(m.c[0], 0, 6) | 0, num(m.c[1], 0, 1)] : 0,
+      bj: m.bj ? 1 : 0, br: m.br ? 1 : 0, bo: m.bo ? 1 : 0
     });
   });
-  ws.on('close', () => { players.delete(id); });
-  ws.on('error', () => { players.delete(id); });
+  const gone = () => { players.delete(id); if (boat && boat.owner === id) boat = null; };
+  ws.on('close', gone);
+  ws.on('error', gone);
 });
 
 // 10Hz 로 모두에게 전체 상태 전송 (자기 자신 제외는 클라이언트가 id 로 처리)
 setInterval(() => {
   const list = [...players.values()].filter(Boolean);
-  const msg = JSON.stringify({ t: 'w', p: list });
+  const msg = JSON.stringify({ t: 'w', p: list, b: boat });
   for (const ws of wss.clients) if (ws.readyState === 1) ws.send(msg);
 }, 100);
 
 // 끊긴 연결 정리
 setInterval(() => {
   for (const ws of wss.clients) {
-    if (!ws.alive) { players.delete(ws.id); ws.terminate(); continue; }
+    if (!ws.alive) { players.delete(ws.id); if (boat && boat.owner === ws.id) boat = null; ws.terminate(); continue; }
     ws.alive = false; ws.ping();
   }
 }, 20000);

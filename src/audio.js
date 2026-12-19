@@ -32,7 +32,7 @@ export function initAudio() {
   if (!AC) return;
   ctx = new AC();
   master = ctx.createGain();
-  master.gain.value = muted ? 0 : 0.9;
+  master.gain.value = muted ? 0 : 0.9 * masterVol;
   master.connect(ctx.destination);
   makeBuffers();
 
@@ -51,7 +51,9 @@ export function initAudio() {
 }
 
 export function resumeAudio() { if (ctx && ctx.state === 'suspended') ctx.resume(); }
-export function setMuted(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05); }
+let masterVol = 1;
+export function setMasterVolume(v) { masterVol = Math.max(0, v); if (master) master.gain.setTargetAtTime(muted ? 0 : 0.9 * masterVol, ctx.currentTime, 0.05); }
+export function setMuted(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 0.9 * masterVol, ctx.currentTime, 0.05); }
 export function isMuted() { return muted; }
 
 // 매 프레임: proximity 0(내륙 멀리)~1(물가), underwater 여부, 시간, 밤 정도
