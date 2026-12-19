@@ -74,7 +74,6 @@ async function main() {
   scene.add(avatar.root);
   const myName = randomNickname();
   avatar.setName(myName);
-  $('#me b').textContent = myName;
   // 멀티플레이용: 마지막으로 그려진 동작 기억
   const netMode = { mode: 'idle', speed: 0, tube: false, eat: null, cup: null, mat: null };
   { const upd = avatar.update; avatar.update = (dt, st) => { netMode.mode = st.mode || 'idle'; netMode.speed = st.speed || 0; netMode.eat = st.eat || null; upd(dt, st); }; }
@@ -695,7 +694,7 @@ async function main() {
       const left = untilOf(it.id) - Date.now();
       let el = itemChips[it.id];
       if (!el) { el = itemChips[it.id] = document.createElement('div'); el.className = 'chip item'; el.hidden = true; $('#chips').append(el); }
-      if (left > 0) { el.hidden = false; el.textContent = `${it.icon} ${it.name} ${fmtLeft(left)}`; }
+      if (left > 0) { el.hidden = false; el.className = 'chip item ico'; el.textContent = it.icon; el.title = `${it.name} ${fmtLeft(left)}`; }
       else { el.hidden = true; if (itemWas[it.id]) ui.toast(`${it.icon} ${it.name} 대여 시간이 끝났어요`); }
       itemWas[it.id] = left > 0;
       avatar.setAccessory(it.id, left > 0);
@@ -1010,7 +1009,7 @@ async function main() {
   slider('#wave-vol-input', 'wave-vol', audio.setWaveVolume);
   slider('#guitar-vol-input', 'guitar-vol', audio.setGuitarMaster);
   const toggle = (id, key, def, apply) => { const el = $(id); el.checked = store.get(key, def ? '1' : '0') === '1'; apply(el.checked); el.addEventListener('change', () => { apply(el.checked); store.set(key, el.checked ? 1 : 0); }); };
-  toggle('#set-names', 'names', true, (v) => { view.names = v; $('#me').style.display = v ? '' : 'none'; });
+  toggle('#set-names', 'names', true, (v) => { view.names = v; });
   { // 입장 서버 숫자
     const showCounts = () => fetch('/api/rooms', { cache: 'no-store' }).then((r) => r.json()).then((c) => { $('#rp-auto').textContent = realRoom() === 'day' ? '지금은 낮' : '지금은 밤'; $('#rp-day').textContent = `${c.day}명`; $('#rp-night').textContent = `${c.night}명`; }).catch(() => {});
     showCounts(); setInterval(() => { if (!$('#start').hidden) showCounts(); }, 5000);
@@ -1560,11 +1559,11 @@ async function main() {
     if (chipTick <= 0 && entered) {
       chipTick = 0.25;
       const h = Math.floor(hour), m = Math.floor((hour - h) * 60);
-      $('#clock').textContent = `${isNight ? '🌙' : (sky.state.label === '노을' || sky.state.label === '아침' ? '🌅' : '☀️')} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} · ${sky.state.label}${hourIsFixed() ? ' (고정)' : ''}`;
+      $('#clock').textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} · ${sky.state.label}${hourIsFixed() ? ' (고정)' : ''}`;
       syncItems();
       const left = tubeUntil - Date.now();
       const chip = $('#chip-tube');
-      if (left > 0) { chip.hidden = false; chip.querySelector('b').textContent = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`; }
+      if (left > 0) { chip.hidden = false; chip.title = `튜브 ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`; }
       else if (!chip.hidden) { chip.hidden = true; ui.toast('🛟 튜브 대여 시간이 끝났어요'); }
       // 게임 힌트
       if (vb.active) {

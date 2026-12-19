@@ -17,7 +17,7 @@ export function createNet({ scene, avatar, myName, getMode, getRoom, onRoom }) {
   const chip = document.getElementById('chip-online');
 
   let room = null, roomCheckT = 0;
-  function setCount() { if (chip) { chip.hidden = !ws || ws.readyState !== 1; chip.querySelector('b').textContent = remotes.size + 1; chip.querySelector('i').textContent = room === 'night' ? '🌙 밤 서버' : '☀️ 낮 서버'; } }
+  function setCount() { if (chip) { chip.hidden = !ws || ws.readyState !== 1; chip.querySelector('b').textContent = remotes.size + 1; chip.querySelector('i').textContent = room === 'night' ? '밤 서버' : '낮 서버'; } }
 
   function connect() {
     if (closed) return;

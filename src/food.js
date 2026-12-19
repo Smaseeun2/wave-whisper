@@ -303,7 +303,7 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
   // ───────── 칩/패널 ─────────
   const chips = document.getElementById('chips');
   const chipEl = { mat: null, cola: null, cup: null };
-  for (const k of Object.keys(chipEl)) { const d = document.createElement('div'); d.className = 'chip item'; d.hidden = true; chips.append(d); chipEl[k] = d; }
+  for (const k of Object.keys(chipEl)) { const d = document.createElement('div'); d.className = 'chip item ico'; d.hidden = true; chips.append(d); chipEl[k] = d; }
   const panel = document.createElement('div'); panel.id = 'eatpanel'; panel.hidden = true;
   panel.innerHTML = `<div class="ep-btns"><button type="button" class="ep-n primary">면 먹기 <kbd>E</kbd></button><button type="button" class="ep-b primary">국물 <kbd>F</kbd></button></div>
     <button type="button" class="ep-x subtle">그만 먹기</button>`;
@@ -316,12 +316,12 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
   function renderChips(dt) {
     chipTick -= dt; if (chipTick > 0) return; chipTick = 0.25;
     const m = chipEl.mat;
-    if (inv.mat) { m.hidden = false; m.textContent = `🧺 ${inv.mat.kind} 돗자리 ${fmt(Math.max(0, inv.mat.until - Date.now()))}`; }
-    else if (inv.rolled) { m.hidden = false; m.textContent = `🧺 ${inv.rolled} 돗자리 (펼치기 E)`; }
+    if (inv.mat) { m.hidden = false; m.textContent = '🧺'; m.title = `${inv.mat.kind} 돗자리 ${fmt(Math.max(0, inv.mat.until - Date.now()))}`; }
+    else if (inv.rolled) { m.hidden = false; m.textContent = '🧺'; m.title = `${inv.rolled} 돗자리 (펼치기 E)`; }
     else m.hidden = true;
-    chipEl.cola.hidden = !inv.cola; chipEl.cola.textContent = `🥤 콜라 ×${inv.cola}`;
+    chipEl.cola.hidden = !inv.cola; chipEl.cola.textContent = '🥤'; chipEl.cola.title = `콜라 ×${inv.cola}`;
     const nCup = inv.cups + (inv.cur ? 1 : 0);
-    chipEl.cup.hidden = !nCup; chipEl.cup.textContent = `🍜 컵라면 ×${nCup}${inv.cur ? ' (먹던 것 포함)' : ''}`;
+    chipEl.cup.hidden = !nCup; chipEl.cup.textContent = '🍜'; chipEl.cup.title = `컵라면 ×${nCup}`;
     panel.hidden = !eat.on;
   }
 

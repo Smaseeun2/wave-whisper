@@ -270,3 +270,26 @@ kbd { font: 700 0.75em var(--sans); padding: 1px 6px; border-radius: 5px; backgr
 body.eating.touch #actions { display: none; }
 .touch #bb { bottom: 190px; width: min(300px, 84vw); font-size: .85em; }
 .touch .chip { font-size: .74rem; padding: 4px 10px; }
+
+/* 낚시 바 (스타듀밸리식) */
+#fish-ui { position: fixed; right: max(18px, env(safe-area-inset-right)); top: 50%; transform: translateY(-58%); z-index: 15; display: flex; gap: 6px; height: min(46vh, 300px); padding: 8px; border-radius: 12px; background: rgba(10, 36, 60, 0.7); border: 2px solid rgba(255, 255, 255, 0.6); touch-action: none; user-select: none; }
+#fish-ui[hidden], #fish-hold[hidden] { display: none; }
+#fish-ui .fu-track { position: relative; width: 42px; border-radius: 8px; background: linear-gradient(180deg, #7ec8ea, #1d6aa3); overflow: hidden; }
+#fish-ui .fu-zone { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(110, 230, 120, 0.55); border-top: 2px solid #b9ffb0; border-bottom: 2px solid #b9ffb0; }
+#fish-ui.in .fu-zone { background: rgba(110, 255, 130, 0.8); }
+#fish-ui .fu-fish { position: absolute; left: 50%; bottom: 50%; transform: translate(-50%, 50%); }
+#fish-ui .fu-prog { width: 12px; border-radius: 6px; background: rgba(0, 0, 0, 0.35); display: flex; align-items: flex-end; overflow: hidden; }
+#fish-ui .fu-prog i { display: block; width: 100%; height: 30%; background: #f2b33d; }
+#fish-hold { position: fixed; left: max(24px, env(safe-area-inset-left)); bottom: max(40px, env(safe-area-inset-bottom)); z-index: 15; width: 96px; height: 96px; border-radius: 50%; border: 3px solid #fff; background: linear-gradient(180deg, #ffd24a, #ffb300); color: #3b2a00; font-weight: 900; font-size: 1.05rem; touch-action: none; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); }
+#fish-hold:active { background: linear-gradient(180deg, #ffe58a, #ffc933); transform: scale(.94); }
+body.fishing.touch #actions { display: none; }
+body.fishing:not(.touch) #fish-hold { display: none; }
+
+/* 상단 정보 목록 + 아이템은 아이콘만 */
+.info-list { display: inline-flex; flex-direction: column; gap: 2px; padding: 6px 12px; border-radius: 14px; background: var(--glass); border: 1px solid rgba(255, 255, 255, 0.35); backdrop-filter: blur(6px); font-size: .8rem; line-height: 1.35; margin-top: 4px; }
+.info-list > div[hidden] { display: none; }
+.info-list b { font-weight: 800; }
+#chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip.ico { width: 32px; height: 32px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; font-size: 1rem; line-height: 1; }
+.chip.ico[hidden] { display: none; }
+.chip.ico span { display: block; }
