@@ -432,7 +432,7 @@ async function main() {
     for (const st of world.sticks) {
       if (st.held) continue;
       const ds2 = Math.hypot(px - st.mesh.position.x, pz - st.mesh.position.z);
-      if (ds2 < 1.8) cands.push({ score: ds2 / 1.8 * 0.55, label: player.carry ? '공을 내려놓으면 나뭇가지를 잡을 수 있어요' : '🪵 나뭇가지 줍기 · 모래에 그림 그리기', enabled: !player.carry, run: () => pickStick(st) });
+      if (ds2 < 1.8) cands.push({ score: ds2 / 1.8 * 0.55, label: player.carry ? '공을 내려놓으면 나뭇가지를 잡을 수 있어요' : '나뭇가지로 그림 그리기', enabled: !player.carry, run: () => pickStick(st) });
     }
     { const db = blower.near(px, pz); if (db < 2.6) cands.push({ score: db / 2.6 * 0.5, label: '바람 분사기로 발 털기', enabled: !player.carry && !player.stick && !player.sparkler, run: () => blower.start(player.trips >= 2 ? 14 : 7) }); }
     // 튜브 대여소
