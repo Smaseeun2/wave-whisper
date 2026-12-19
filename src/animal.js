@@ -482,22 +482,26 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
   // ── 흙투성이 (자주 넘어지면 더러워지고 샤워하면 깨끗해져요) ──
   const baseFur = new THREE.Color(fur), baseBelly = new THREE.Color(belly), MUD = new THREE.Color(0x4a2f1a);
   let mud = 0;
-  const mudG = new THREE.Group(); mudG.visible = false; body.add(mudG);
-  {
-    const mm = new THREE.MeshStandardMaterial({ color: 0x3b2412, roughness: 1 });
-    for (let i = 0; i < 16; i++) {
-      const a = i * 2.4, y = 0.22 + ((i * 37) % 10) / 10 * 0.6, r = Math.sqrt(Math.max(0.01, 0.34 * 0.34 - (y - 0.5) * (y - 0.5))) * 1.0;
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.06 + (i % 3) * 0.025, 8, 6), mm);
-      b.scale.set(1, 0.45, 1); b.position.set(Math.sin(a) * r * 0.97, y, Math.cos(a) * r * 0.92); b.lookAt(b.position.x * 2, y, b.position.z * 2); mudG.add(b);
-    }
+  // 입체 덩어리 대신, 털 색이 흙색으로 군데군데 바뀌는 얼룩 (셰이더로 부분만 흙색)
+  const uMud = { value: 0 };
+  for (const m of [mFur, mDark, mBelly, mMuz]) {
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uMud = uMud;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMp = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vMp; uniform float uMud;
+float mh(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float mn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(mix(mh(i), mh(i+vec3(1,0,0)), f.x), mix(mh(i+vec3(0,1,0)), mh(i+vec3(1,1,0)), f.x), f.y),
+             mix(mix(mh(i+vec3(0,0,1)), mh(i+vec3(1,0,1)), f.x), mix(mh(i+vec3(0,1,1)), mh(i+vec3(1,1,1)), f.x), f.y), f.z); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+{ float n = mn(vMp * 9.0) * 0.65 + mn(vMp * 21.0) * 0.35;
+  float m = smoothstep(1.0 - uMud * 0.62, 1.0 - uMud * 0.62 + 0.04, n + uMud * 0.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.29, 0.18, 0.10), m * step(0.02, uMud)); }`);
+    };
+    m.customProgramCacheKey = () => 'mud';
   }
-  function applyMud() {
-    mFur.color.copy(baseFur).lerp(MUD, mud * 0.8);
-    mDark.color.copy(baseFur).multiplyScalar(0.62).lerp(MUD, mud * 0.7);
-    mBelly.color.copy(baseBelly).lerp(MUD, mud * 0.75);
-    mMuz.color.copy(baseBelly).lerp(MUD, mud * 0.75);
-    mudG.visible = mud > 0.04; mudG.scale.setScalar(0.4 + mud * 0.6);
-  }
+  function applyMud() { uMud.value = mud; }
   function setMud(v) { v = Math.max(0, Math.min(1, v)); if (Math.abs(v - mud) < 0.004) return; mud = v; applyMud(); }
   const getAccessories = () => Object.keys(accWant).filter((k) => accWant[k]);
   function setTube(v) { tube.visible = v; }
