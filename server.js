@@ -71,6 +71,11 @@ wss.on('connection', (ws, req) => {
       for (const c of wss.clients) if (c.room === R && c.id !== id && c.readyState === 1) c.send(msg);
       return;
     }
+    if (m && m.t === 'fw') {   // 불꽃놀이: 같은 방 사람들에게도 똑같이 터뜨려 줘요
+      const out = JSON.stringify({ t: 'fw', shape: String(m.shape || 'sphere').slice(0, 12), twin: m.twin ? 1 : 0 });
+      for (const c of wss.clients) if (c.room === R && c.id !== id && c.readyState === 1) c.send(out);
+      return;
+    }
     if (m && m.t === 'f') { const lit = !!m.lit; if (lit !== R.fire.lit) R.fire = { lit, n: R.fire.n + 1 }; return; }
     if (m && m.t === 'b') {   // 바나나보트 상태
       const b = m.b;
@@ -97,7 +102,7 @@ wss.on('connection', (ws, req) => {
       e: Array.isArray(m.e) ? [num(m.e[0], 0, 3) | 0, num(m.e[1], 0, 1)] : 0,
       c: Array.isArray(m.c) ? [num(m.c[0], 0, 6) | 0, num(m.c[1], 0, 1)] : 0,
       bj: m.bj ? 1 : 0, br: m.br ? 1 : 0, bo: m.bo ? 1 : 0,
-      md: m.md ? 1 : 0, sc: m.sc ? 1 : 0, sy: typeof m.sy === 'string' ? m.sy.slice(0, 24) : '', rs: num(m.rs, 0, 2) | 0, sh: num(m.sh, 0, 3) | 0,
+      md: m.md ? 1 : 0, sc: m.sc ? 1 : 0, hd: num(m.hd, 0, 12) | 0, hs: num(m.hs, -200, 200) | 0, fn: typeof m.fn === 'string' ? m.fn.slice(0, 8) : '', fk: num(m.fk, 0, 6) | 0, sy: typeof m.sy === 'string' ? m.sy.slice(0, 24) : '', rs: num(m.rs, 0, 2) | 0, sh: num(m.sh, 0, 3) | 0,
       ac: Array.isArray(m.ac) ? m.ac.filter((x) => ACC.has(x)).slice(0, 6) : [],
       mt: Array.isArray(m.mt) ? [num(m.mt[0], 0, 2) | 0, num(m.mt[1], -200, 200), num(m.mt[2], -200, 200)] : 0
     });

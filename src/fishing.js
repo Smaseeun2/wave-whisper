@@ -157,11 +157,13 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
   const nearBucket = () => Math.hypot(player.pos.x - BUCKET.x, player.pos.z - BUCKET.z) < 2.6;
   const api = {
     get active() { return S.st !== 'off'; },
+    get state() { return S.st; },
+    get fishInfo() { return S.fish ? { g: S.fish.g, name: S.fish.name } : null; },
     get holding() { return !!S.fish; },
     get carryPose() { return S.st !== 'off' || !!S.fish; },
     stored, S, tickCam(dt) { if (S.camT > 0) S.camT -= dt; return S.camT > 0; },
     get R() { return R; },
-    debugHold(k, i = 0) { S.fishMesh?.removeFromParent(); S.fish = { g: GRADES[k].g, name: GRADES[k].names[i] }; S.fishMesh = makeFish(S.fish.name, k, 1); S.fishMesh.position.set(0, 0.02, 0.16); avatar.holdSlot.add(S.fishMesh); },
+    debugHold(k, i = 0) { S.fishMesh?.removeFromParent(); S.eatT = 20; S.fish = { g: GRADES[k].g, name: GRADES[k].names[i] }; S.fishMesh = makeFish(S.fish.name, k, 1); S.fishMesh.position.set(0, 0.02, 0.16); avatar.holdSlot.add(S.fishMesh); },
   };
 
   function stopFishing(silent) {

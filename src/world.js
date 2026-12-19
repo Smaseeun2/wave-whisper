@@ -565,6 +565,71 @@ export function buildWorld(scene, fx) {
 
   // ── 불꽃놀이 발사대 ──
   mark(_c0, _k0); _c0 = group.children.length; _k0 = circles.length;
+
+  // ── 캠프파이어 주변 감성 꾸미기 (글자 없음): 전구 줄, 종이 등불, 유리병 촛불, 체크 담요, 꽃, 유목 ──
+  {
+    const fx0 = fire.x, fz0 = fire.z, ty = (x, z) => heightAt(x, z);
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd98a });
+    const bulbGeo = new THREE.SphereGeometry(0.06, 8, 6);
+    const poleMat = std(0x5a4030, { roughness: 0.9 });
+    const poles = [];
+    for (let i = 0; i < 7; i++) {   // 뒤쪽 반원(육지 쪽)에 기둥을 세워 전구 줄을 걸어요
+      const a = Math.PI * (0.05 + i * 0.15) + Math.PI * 0.0;
+      const x = fx0 + Math.cos(a) * 7.2, z = fz0 + Math.abs(Math.sin(a)) * 7.2 + 0.5;
+      const pole = cyl(0.06, 0.08, 3.0, poleMat, x, ty(x, z) + 1.5, z, 6); group.add(pole);
+      poles.push(new THREE.Vector3(x, ty(x, z) + 2.9, z));
+    }
+    for (let i = 0; i < poles.length - 1; i++) {
+      const A = poles[i], B = poles[i + 1], n = 12;
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, b = new THREE.Mesh(bulbGeo, bulbMat);
+        b.position.lerpVectors(A, B, t); b.position.y -= Math.sin(t * Math.PI) * 0.38 + 0.02; b.scale.setScalar(k % 2 ? 0.8 : 1.1); group.add(b);
+      }
+    }
+    // 종이 등불 (바닥)
+    const lanternCols = [0xffb48a, 0xffd98a, 0xffa0b4, 0xfff0c0];
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + 0.2, rr = 4.4 + (i % 3) * 0.7, x = fx0 + Math.cos(a) * rr, z = fz0 + Math.sin(a) * rr;
+      const L = new THREE.Group();
+      L.add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.34, 10, 1, true), new THREE.MeshBasicMaterial({ color: lanternCols[i % 4], side: THREE.DoubleSide })));
+      L.add(cyl(0.18, 0.18, 0.02, poleMat, 0, -0.17, 0, 10), cyl(0.18, 0.18, 0.02, poleMat, 0, 0.17, 0, 10));
+      L.position.set(x, ty(x, z) + 0.2, z); group.add(L);
+    }
+    // 유리병 속 촛불
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.55, rr = 3.2, x = fx0 + Math.cos(a) * rr, z = fz0 + Math.sin(a) * rr;
+      const J = new THREE.Group();
+      J.add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.22, 10), new THREE.MeshStandardMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.35, roughness: 0.1 })));
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe9a8 })); f.scale.y = 1.6; f.position.y = -0.02; J.add(f);
+      J.position.set(x, ty(x, z) + 0.12, z); group.add(J);
+    }
+    // 체크무늬 담요 (모닥불 둘레)
+    const plaid = (c1, c2) => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = c1; g.fillRect(0, 0, 64, 64); g.fillStyle = c2; for (let i = 0; i < 64; i += 16) { g.globalAlpha = 0.55; g.fillRect(i, 0, 8, 64); g.fillRect(0, i, 64, 8); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+    [[0.9, '#c96a5a', '#f4d9c8'], [2.7, '#5b7fa6', '#e8e2d0'], [4.9, '#7a9a6a', '#f1e6c8']].forEach(([a, c1, c2]) => {
+      const x = fx0 + Math.cos(a) * 3.9, z = fz0 + Math.sin(a) * 3.9;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.2), new THREE.MeshStandardMaterial({ map: plaid(c1, c2), roughness: 1 }));
+      m.rotation.x = -Math.PI / 2; m.rotation.z = a; m.position.set(x, ty(x, z) + 0.03, z); group.add(m);
+    });
+    // 들꽃 화분과 억새
+    const petal = [0xffc2d4, 0xfff0a8, 0xe6d4ff, 0xffffff];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 1.1, x = fx0 + Math.cos(a) * 5.6, z = fz0 + Math.sin(a) * 5.6, y0 = ty(x, z);
+      group.add(cyl(0.2, 0.15, 0.3, std(0xc08a5a), x, y0 + 0.15, z, 8));
+      for (let k = 0; k < 6; k++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshStandardMaterial({ color: petal[(i + k) % 4], roughness: 0.7 })); f.position.set(x + rnd(-0.14, 0.14), y0 + 0.42 + rnd(0, 0.18), z + rnd(-0.14, 0.14)); group.add(f); }
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = 3.6 + i * 0.35, x = fx0 + Math.cos(a) * 8.6, z = fz0 + Math.sin(a) * 8.6;
+      for (let k = 0; k < 7; k++) { const bl = cyl(0.01, 0.02, 1.2, std(0xe9d9a8), x + rnd(-0.2, 0.2), ty(x, z) + 0.6, z + rnd(-0.2, 0.2), 4); bl.rotation.z = rnd(-0.25, 0.25); bl.rotation.x = rnd(-0.25, 0.25); group.add(bl); const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), std(0xfff2d8)); tuft.scale.y = 2.2; tuft.position.copy(bl.position).add(new THREE.Vector3(Math.sin(bl.rotation.z) * -0.6, 0.55, 0)); group.add(tuft); }
+    }
+    // 유목(떠내려온 나무)
+    for (const a of [2.2, 5.4]) {
+      const x = fx0 + Math.cos(a) * 6.4, z = fz0 + Math.sin(a) * 6.4, dw = cyl(0.12, 0.18, 1.7, std(0xb9a58a, { roughness: 1 }), x, ty(x, z) + 0.15, z, 7);
+      dw.rotation.z = Math.PI / 2; dw.rotation.y = a; group.add(dw);
+    }
+    // 따뜻한 은은한 불빛 (밤에 켜져요)
+    const wl = new THREE.PointLight(0xffc27a, 0, 16, 1.7); wl.position.set(fx0, ty(fx0, fz0) + 3.2, fz0 + 3.5); group.add(wl); nightLights.push({ light: wl, base: 9 });
+  }
+  _c0 = group.children.length; _k0 = circles.length;
   const launcher = { ...PLACES.launcher, cool: 0, shape: 'sphere', icons: [] };
   {
     const g = new THREE.Group();
@@ -806,7 +871,7 @@ export function buildWorld(scene, fx) {
   }
 
   // ── 야광 상점 (밤 전용, 대여소 옆): 야광팔찌 · 야광봉 · 야광 글라스 ──
-  const glowShop = { x: hut.x + 7, z: hut.z };
+  const glowShop = { x: hut.x - 6.5, z: hut.z };
   glowShop.front = new THREE.Vector3(glowShop.x, 0, glowShop.z - 2.6);
   {
     const g = new THREE.Group();

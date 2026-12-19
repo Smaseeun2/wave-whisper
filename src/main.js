@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildTerrain, buildWater, heightAt, deckY, PIER, SWIM_FREE, SWIM_TUBE, WORLD } from './terrain.js';
-import { createFishing } from './fishing.js';
+import { createFishing, GRADES } from './fishing.js';
 import { createSky, getHour, hourIsFixed, timeMode, wantedRoom, realRoom } from './sky.js';
 import { createFX } from './fx.js';
 import { createAnimal, FUR_PALETTE, view } from './animal.js';
@@ -472,10 +472,7 @@ async function main() {
     { const db = blower.near(px, pz); if (db < 2.6) cands.push({ score: db / 2.6 * 0.5, label: '바람 분사기로 발 털기', enabled: !player.carry && !player.stick && !player.sparkler, run: () => blower.start(player.trips >= 2 ? 14 : 7) }); }
     // 튜브 대여소
     const hf = world.hut.front, dh = Math.hypot(px - hf.x, pz - hf.z);
-    if (dh < 4.2) cands.push({
-      score: dh / 4.2 * 0.8,
-      label: night ? '대여소는 낮에만 열어요 (06–19시)' : '대여소 구경하기', enabled: !night, run: openRental
-    });
+    if (dh < 4.2 && !night) cands.push({ score: dh / 4.2 * 0.8, label: '대여소 구경하기', enabled: true, run: openRental });   // 밤에는 안내 문구 없음
     if (melonHeld) cands.push({ score: -0.5, label: melonHeld.eatT > 0 ? '냠냠…' : '수박 먹기', enabled: melonHeld.eatT <= 0, run: eatMelon });
     // 야광 상점 (밤에만)
     if (night && world.glowShop) {
@@ -651,7 +648,9 @@ async function main() {
     let shape = world.launcher.shape;
     if (shape === 'random') shape = SHAPES[Math.floor(Math.random() * (SHAPES.length - 1))].id;
     world.launchRocket(sound, shape);
-    if (shape === 'sphere' && Math.random() < 0.35) setTimeout(() => world.launchRocket(sound, 'sphere'), 250);
+    const twin = shape === 'sphere' && Math.random() < 0.35;
+    if (twin) setTimeout(() => world.launchRocket(sound, 'sphere'), 250);
+    net.send({ t: 'fw', shape, twin });
   }
   function toggleSky() {
     cam.skyManual = !cam.skyManual;
@@ -1442,6 +1441,20 @@ async function main() {
     if (player.boostT > 0 && (mode === 'run' || mode === 'walk')) speedN = Math.min(speedN * 0.8, 1.6);
     avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: (!!player.carry && !vb.active) || fishing.carryPose || !!melonHeld, wash: !!player.shower, shellTap: !!player.shellAct && !player.shellAct.cracked, board: surfBoard.visible && surfBoard.parent === avatar.root, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
     avatar.setTube(hasTube());
+    { // 내가 하는 행동·든 물건을 다른 접속자에게 알려요
+      const f = net.flags, fs = fishing.state;
+      f.hs = 0; f.fn = ''; f.fk = 0;
+      if (surfBoard.visible && surfBoard.parent === avatar.root) f.hd = 1;
+      else if (surfBoard.visible) { f.hd = 2; f.hs = Math.round(Math.atan2(Math.sin(surfBoard.rotation.y - player.yaw), Math.cos(surfBoard.rotation.y - player.yaw)) * 10); }
+      else if (fs === 'wait') f.hd = 7;
+      else if (fs === 'bite' || fs === 'reel') f.hd = 8;
+      else if (fishing.fishInfo) { f.hd = 9; f.fn = fishing.fishInfo.name; f.fk = Math.max(0, GRADES.findIndex((x) => x.g === fishing.fishInfo.g)); }
+      else if (melonHeld) { f.hd = 6; f.hs = melonHeld.bites; }
+      else if (player.sparkler) f.hd = 5;
+      else if (player.stick) f.hd = 4;
+      else if (player.carry && !vb.active) f.hd = 3;
+      else f.hd = 0;
+    }
     // 게임 중 공을 든 채 대기(서브 전)
     if (vb.active && vb.state === 'serve' && player.carry) { /* 손에 그대로 */ }
   }
@@ -1592,6 +1605,7 @@ async function main() {
   window.addEventListener('visibilitychange', () => { last = performance.now(); });
 
   const net = createNet({ scene, avatar, myName, makeGuard, getMode: () => netMode, getRoom: wantedRoom, onRoom: (r) => { if (entered) ui.toast(r === 'night' ? '🌙 밤 서버로 옮겨 왔어요' : '☀️ 낮 서버로 옮겨 왔어요', 3200); } });
+  net.onFirework((m) => { if (!entered) return; world.launchRocket(sound, m.shape); if (m.twin) setTimeout(() => world.launchRocket(sound, 'sphere'), 250); });
   net.onMeteor((m) => { if (sky.state.isNight && entered) meteor.spawn(m); });
 
   world.swingRemoteUsed = () => { for (const r of net.remotes.values()) if (r.mode === 'sit' && Math.hypot(r.cx - SWING.x, r.cz - SWING.z) < 2.5) return true; return false; };
