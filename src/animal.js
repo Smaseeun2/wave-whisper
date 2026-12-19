@@ -218,7 +218,7 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
 
   // st: { mode, speed(0~1.5), t, carry, hit(0~1), air(bool) }
   function update(dt, st) {
-    if (acc.cape && acc.cape.visible) { const sp = Math.min(1, (st.speed || 0)); acc.cape.rotation.x = 0.12 + sp * 0.55 + Math.sin((st.t || 0) * 7) * 0.05 * (0.4 + sp); acc.cape.children.forEach((c, i) => { c.rotation.x = Math.sin((st.t || 0) * 8 + i * 0.7) * 0.12 * (0.3 + sp); }); }
+    if (acc.cape && acc.cape.visible) { const sp = Math.min(1, (st.speed || 0)); acc.cape.userData.cloth.rest(st.t || 0, sp); }
     if (sayT > 0) { sayT -= dt; if (sayT <= 0 && bubble) bubble.visible = false; }
     if (nameSprite) nameSprite.visible = view.names;
     const t = st.t;
@@ -471,13 +471,37 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
 
     // 무지개 망토 (보물찾기 진짜 보물): 등 뒤에서 펄럭여요
     const cape = new THREE.Group();
-    const rb = [0xff4d4d, 0xff9f43, 0xffe14d, 0x5fd068, 0x4dabf7, 0x5c6bd6, 0xb36bd8];
-    rb.forEach((c, i) => {
-      const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.72, 1, 4), new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.18 }));
-      strip.geometry.translate(0, -0.36, 0);
-      strip.position.set((i - 3) * 0.095, 0, 0); strip.rotation.y = (i - 3) * 0.05; cape.add(strip);
-    });
-    cape.position.set(0, 0.96, -0.27); cape.visible = false; body.add(cape); acc.cape = cape;
+    {
+      // 한 장의 천: 어깨에서 등을 감싸며 내려오고, 아래로 갈수록 넓어져요 (세로 무지개 줄무늬 + 위쪽 금빛 띠)
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const cx = cv.getContext('2d');
+      const rb = ['#ff5252', '#ff9f43', '#ffe14d', '#5fd068', '#4dabf7', '#5c6bd6', '#b36bd8'];
+      rb.forEach((c, k) => { cx.fillStyle = c; cx.fillRect(k * 256 / 7, 0, 256 / 7 + 1, 128); });
+      const sh = cx.createLinearGradient(0, 0, 0, 128); sh.addColorStop(0, 'rgba(255,255,255,0.18)'); sh.addColorStop(1, 'rgba(0,0,0,0.12)'); cx.fillStyle = sh; cx.fillRect(0, 0, 256, 128);
+      cx.fillStyle = '#ffd34a'; cx.fillRect(0, 0, 256, 11);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const NX = 14, NY = 10, LEN = 0.72;
+      const geo = new THREE.PlaneGeometry(1, 1, NX, NY);
+      const base = geo.attributes.position.array.slice();
+      const uv = geo.attributes.uv.array;
+      const pos = geo.attributes.position;
+      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65, side: THREE.DoubleSide, emissive: 0x222222 });
+      const mesh = new THREE.Mesh(geo, mat); cape.add(mesh);
+      cape.userData.cloth = { geo, base, pos, uv, NX, NY, LEN };
+      const rest = (t, sp) => {   // t: 시간, sp: 속도(0..1)
+        for (let k = 0; k < pos.count; k++) {
+          const u = uv[k * 2], v = 1 - uv[k * 2 + 1];            // u 0..1 가로, v 0 어깨 → 1 아랫단
+          const w = 0.30 + 0.26 * v; let x = (u - 0.5) * 2 * w;       // 아래로 갈수록 넓어짐
+          let y = -v * LEN, z = -0.02 + 0.85 * x * x;              // 등을 감싸는 곡면 (가장자리는 앞쪽으로)
+          z -= v * v * (0.06 + sp * 0.5); y += v * v * sp * 0.12;   // 달리면 뒤로 휘날려요
+          const wave = Math.sin(t * 5.5 + v * 3.2 + x * 5) * (0.012 + sp * 0.07) * v;
+          z -= wave + Math.sin(t * 3.1 + x * 7) * 0.01 * v; x += Math.sin(t * 4 + v * 2.4) * 0.015 * v * (0.4 + sp);
+          pos.setXYZ(k, x, y, z);
+        }
+        pos.needsUpdate = true; geo.computeVertexNormals();
+      };
+      cape.userData.cloth.rest = rest; rest(0, 0);
+    }
+    cape.position.set(0, 0.98, -0.2); cape.visible = false; body.add(cape); acc.cape = cape;
 
     const hat = new THREE.Group();
     const straw = new THREE.MeshStandardMaterial({ color: 0xe9c978, roughness: 0.95 });
