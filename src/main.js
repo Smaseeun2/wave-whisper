@@ -309,7 +309,7 @@ async function main() {
     const end = (e) => { if (e.pointerId !== jid) return; jid = null; stick.x = stick.y = 0; knob.style.transform = ''; joy.classList.remove('active'); };
     joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
   }
-  $('#btn-act').addEventListener('click', () => { if (entered && !adOpen) runInteraction(); });
+  $('#btn-wave').addEventListener('click', () => { if (entered && !adOpen) doEmote('wave'); });
   $('#btn-jump').addEventListener('click', () => { if (entered && !adOpen) act.jump = true; });
   $('#btn-cheer').addEventListener('click', () => { if (entered && !adOpen) doEmote('cheer'); });
   $('#btn-run').addEventListener('click', (e) => { player.runToggle = !player.runToggle; e.currentTarget.classList.toggle('on', player.runToggle); });
