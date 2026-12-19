@@ -353,6 +353,9 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     if (st.carry && (mode === 'walk' || mode === 'run' || mode === 'idle' || mode === 'jump')) {
       tg.aL = [-1.15, 0.45, 0.05]; tg.aR = [-1.15, -0.45, -0.05];
     }
+    if (st.snack && (mode === 'walk' || mode === 'run' || mode === 'idle' || mode === 'jump' || mode === 'sit')) {   // 새우과자를 든 오른손을 번쩍!
+      tg.aR = [-2.85 + Math.sin(t * 3) * 0.06, 0, -0.18]; tg.aL = st.carry ? tg.aL : tg.aL;
+    }
     if (st.shellTap && mode === 'lie') {   // 배 위에 조개를 올리고 돌로 톡톡: 한 손은 조개를 받치고 한 손은 돌을 내려쳐요
       const sw = Math.abs(Math.sin(t * 2.6 * Math.PI * 0.5 * 2));
       tg.aL = [-1.2, 0.35, 0.25]; tg.aR = [-1.35 - sw * 0.55, -0.35, -0.25];

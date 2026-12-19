@@ -134,7 +134,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
       const eat = r.eat ? { kind: EAT_KINDS[r.eat[0]] || 'hold', k: r.eat[1], place: r.eat[2] || 0 } : null;
       ud.cup.visible = !!eat && eat.kind !== 'cola'; ud.sticks.visible = ud.cup.visible; ud.can.visible = !!eat && eat.kind === 'cola';
       if (r.cup && ud.cup.visible) ud.cup.userData.setLevel(r.cup[0], r.cup[1]);
-      r.a.update(dt, { mode: known.includes(r.mode) ? r.mode : 'idle', speed: r.speed, t: time, eat, wash: !!r.raw?.sh, shellTap: !!r.raw?.sc, sparkler: r.raw?.hd === 5, board: r.raw?.hd === 1, carry: [3, 6, 7, 8, 9].includes(r.raw?.hd || 0) });
+      r.a.update(dt, { mode: known.includes(r.mode) ? r.mode : 'idle', speed: r.speed, t: time, eat, wash: !!r.raw?.sh, shellTap: !!r.raw?.sc, sparkler: r.raw?.hd === 5, board: r.raw?.hd === 1, snack: r.raw?.hd === 10, carry: [3, 6, 7, 8, 9].includes(r.raw?.hd || 0) });
       shellProps(r, !!r.raw?.sc, time);
       heldProps(r, r.raw?.hd || 0, r.raw?.hs || 0, r.raw?.fn || '', r.raw?.fk || 0, time);
       { const sy = r.raw?.sy || ''; if (sy !== r.syKey) { r.syKey = sy; if (sy) r.a.say(sy, 3); } }
@@ -169,7 +169,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
     want(3, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.5 })); m.position.set(0, 0.08, 0.1); return m; }, slot);
     want(4, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.9, 6), new THREE.MeshStandardMaterial({ color: 0x8a6a3a })); m.rotation.x = Math.PI / 2.4; m.position.set(0.2, -0.1, 0.3); return m; }, r.a.root);
     want(5, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe6a0 })); m.position.set(0.3, 0.75, 0.55); return m; }, r.a.root);
-    want(10, () => { const m = makeShrimpStick(); m.position.set(0.03, 0.03, 0.06); m.rotation.set(0, 0.5, 0.3); m.scale.setScalar(1.4); return m; }, slot);
+    want(10, () => { const m = makeShrimpStick(); m.position.set(0, -0.1, 0.01); m.rotation.set(0, 0, Math.PI / 2); m.scale.setScalar(1.4); return m; }, r.a.rightPaw);
     const mel = want(6, () => { const m = makeMelonHalf(0.5); m.scale.setScalar(0.42); m.position.set(0, 0.04, 0.02); return m; }, slot);
     if (mel) setMelonWedges(mel, Math.max(1, hs));
     // 낚시: 낚싯대 + 찌 + 낚싯줄

@@ -337,8 +337,8 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
   function holdSnack() {
     if (snack.held || inv.shrimp <= 0) return;
     snack.held = true; snack.wait = 3.5 + Math.random() * 4.5;
-    if (!snack.mesh) { snack.mesh = makeShrimpStick(); snack.mesh.position.set(0.03, 0.03, 0.06); snack.mesh.rotation.set(0, 0.5, 0.3); snack.mesh.scale.setScalar(1.4); }
-    avatar.holdSlot.add(snack.mesh); snack.mesh.visible = true; sound.pickup?.();
+    if (!snack.mesh) { snack.mesh = makeShrimpStick(); snack.mesh.position.set(0, -0.1, 0.01); snack.mesh.rotation.set(0, 0, Math.PI / 2); snack.mesh.scale.setScalar(1.4); }
+    avatar.rightPaw.add(snack.mesh); snack.mesh.visible = true; sound.pickup?.();
   }
   function putSnack() { snack.held = false; snack.mesh?.removeFromParent(); if (thief.st === 'in') thief.st = 'out'; }
   function startThief() {
@@ -353,7 +353,7 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
     const g = thief.g; if (!g || thief.st === 'none') return;
     thief.t += dt; const u = g.userData;
     if (thief.st === 'in') {
-      avatar.holdSlot.getWorldPosition(hv); hv.y += 0.05;
+      avatar.rightPaw.getWorldPosition(hv); hv.y += 0.25;
       hv2.copy(hv).sub(g.position); const d = hv2.length();
       const near = Math.min(1, d / 18), sp = 9 + 8 * near;
       hv2.normalize(); g.position.addScaledVector(hv2, Math.min(d, sp * dt)); thief.dir.copy(hv2);
