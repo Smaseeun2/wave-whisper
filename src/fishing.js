@@ -17,48 +17,95 @@ export const GRADES = [
 ];
 const rollGrade = () => { let r = Math.random() * GRADES.reduce((a, x) => a + x.p, 0); for (let i = 0; i < GRADES.length; i++) { if ((r -= GRADES[i].p) < 0) return i; } return 0; };
 
-let SCALE_TEX = null;
-function scaleTexture() {
-  if (SCALE_TEX) return SCALE_TEX;
-  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 64); g.strokeStyle = 'rgba(0,0,0,0.28)'; g.lineWidth = 2;
-  for (let y = 0; y < 8; y++) for (let x = 0; x < 16; x++) { g.beginPath(); g.arc(x * 8 + (y % 2) * 4, y * 8 + 6, 6, Math.PI, 0); g.stroke(); }
-  SCALE_TEX = new THREE.CanvasTexture(c); SCALE_TEX.colorSpace = THREE.SRGBColorSpace; return SCALE_TEX;
-}
-const FISH_SIZE = [0.55, 0.7, 0.85, 1.05, 1.3, 1.6, 2.0];
-// k: 0(D)~6(SSS). 등급이 높을수록 크고 디테일(비늘·지느러미·가시·뿔·빛)이 많아져요. 몸은 x 축(머리 +x)으로 길어요.
-export function makeFish(k, size = 1) {
-  const col = GRADES[k].color, g = new THREE.Group();
-  const glow = k >= 5 ? { emissive: col, emissiveIntensity: k === 6 ? 0.55 : 0.3 } : {};
-  const m = std(col, { roughness: 0.45, metalness: 0.2, ...glow });
-  const lite = std(new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.65), { roughness: 0.5 });
-  const dk = std(new THREE.Color(col).multiplyScalar(0.55), { roughness: 0.5, ...glow });
-  const bm = k >= 3 ? std(col, { roughness: 0.4, metalness: 0.3, map: scaleTexture(), ...glow }) : m;
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 12), bm); body.scale.set(1.9, 0.8, 0.7); g.add(body);
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032 + k * 0.004, 8, 6), std(0x111111)); eye.position.set(0.24, 0.05, 0.09); g.add(eye);
-  const eye2 = eye.clone(); eye2.position.z = -0.09; g.add(eye2);
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, k >= 4 ? 3 : 4), dk); tail.rotation.z = Math.PI / 2; tail.position.x = -0.36; g.add(tail);
-  if (k >= 1) { const belly = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), lite); belly.scale.set(1.75, 0.5, 0.66); belly.position.y = -0.05; g.add(belly); }
-  if (k >= 2) {
-    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.16, 3), dk); fin.position.set(-0.02, 0.15, 0); g.add(fin);
-    for (const sz of [-1, 1]) { const pf = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 3), dk); pf.position.set(0.1, -0.04, sz * 0.12); pf.rotation.set(sz * 1.2, 0, 0.5); g.add(pf); }
+// 물고기 종류마다 실제 물고기와 비슷한 모양·색 (L/H/W: 몸 길이/높이/폭 배율, c: 등 색, b: 배 색, f: 지느러미 색)
+const SP = {
+  '멸치': { c: 0x9fb4c4, b: 0xf2f6f8, f: 0xcfdbe3, L: 1.0, H: 0.4, W: 0.38, line: 0x3f78b8, tail: 'fork' },
+  '송사리': { c: 0xd9cf9a, b: 0xf7f3d6, f: 0xe9e3b8, L: 0.8, H: 0.45, W: 0.4, tail: 'round', glass: true },
+  '피라미': { c: 0x8aa0ae, b: 0xf3efe6, f: 0xe9a35a, L: 0.95, H: 0.5, W: 0.42, band: 0xe9a35a, tail: 'fork' },
+  '전어': { c: 0x6f8aa0, b: 0xe8eef2, f: 0xb9c6d0, L: 1.0, H: 0.65, W: 0.45, spots: [0x2e4357, 5, 'side'], tail: 'fork' },
+  '고등어': { c: 0x2f7f8f, b: 0xe3ebe8, f: 0x4a6f7a, L: 1.15, H: 0.6, W: 0.5, bars: [0x142c33, [-0.5, -0.3, -0.1, 0.1, 0.3, 0.5]], tail: 'fork', finlets: true },
+  '붕어': { c: 0x9a7a3a, b: 0xd8c27a, f: 0x8a6a30, L: 0.9, H: 0.95, W: 0.55, tail: 'round', longDorsal: true },
+  '도미': { c: 0xe58a8a, b: 0xf6d3d0, f: 0xd96b6b, L: 1.0, H: 0.95, W: 0.5, spots: [0x7fb8e8, 6, 'back'], tail: 'fork', hump: true },
+  '우럭': { c: 0x6b4a32, b: 0xb79a78, f: 0x553a27, L: 1.0, H: 0.9, W: 0.6, spots: [0x3a281a, 9, 'side'], tail: 'round', bigMouth: true, spiny: true },
+  '농어': { c: 0x7e8f9a, b: 0xe3e8eb, f: 0x6d7d88, L: 1.25, H: 0.65, W: 0.48, tail: 'fork', spiny: true },
+  '광어': { c: 0x8a7a55, b: 0xe8e0c8, f: 0x7a6a48, L: 1.25, H: 0.28, W: 1.25, spots: [0x4b3d28, 10, 'top'], tail: 'round', flat: true },
+  '방어': { c: 0x4f7fa0, b: 0xe6eef2, f: 0xd6c14a, L: 1.5, H: 0.6, W: 0.5, band: 0xe8c93a, tail: 'fork' },
+  '연어': { c: 0x9aa8b2, b: 0xf0b0a0, f: 0xb98f88, L: 1.4, H: 0.62, W: 0.46, spots: [0x2a2f35, 10, 'back'], tail: 'fork' },
+  '참치': { c: 0x1d3a66, b: 0xcfd8e4, f: 0x1d3a66, L: 1.6, H: 0.85, W: 0.7, tail: 'moon', finlets: true, yellowFin: true },
+  '황새치': { c: 0x30508a, b: 0xcdd6e2, f: 0x24406e, L: 1.5, H: 0.6, W: 0.5, tail: 'moon', bill: true, sail: true },
+  '붉은 도미': { c: 0xd9342b, b: 0xf3a79b, f: 0xb82a22, L: 1.3, H: 1.0, W: 0.55, tail: 'fork', hump: true },
+  '황금 잉어': { c: 0xf2f0ea, b: 0xfff8e8, f: 0xffffff, L: 1.5, H: 0.7, W: 0.55, koi: [0xff7a1a, 0x1a1a1a], tail: 'fork', whiskers: true },
+  '철갑상어': { c: 0x5b6670, b: 0xc9cdd0, f: 0x46505a, L: 1.8, H: 0.45, W: 0.55, scutes: true, tail: 'shark', snout: true, whiskers: true },
+  '전설의 무지개 고래상어': { c: 0x2a4a8c, b: 0xc8d8f0, f: 0x1f3a72, L: 2.0, H: 0.65, W: 0.95, spots: [0xffffff, 26, 'back'], tail: 'shark', wide: true, rainbow: true },
+  '용궁의 황금 수달고기': { c: 0xffc928, b: 0xfff1b0, f: 0xffa800, L: 1.5, H: 0.9, W: 0.7, tail: 'fork', ears: true, whiskers: true, hump: true }
+};
+export const speciesOf = (name) => SP[name] || SP['멸치'];
+
+// k: 0(D)~6(SSS). 등급이 높을수록 크고, 지느러미·비늘·가시·빛 같은 디테일이 늘어요. 몸은 x 축(머리 +x)으로 길어요.
+export function makeFish(name, k, size = 1) {
+  const sp = speciesOf(name), g = new THREE.Group();
+  const glow = k >= 5 ? { emissive: sp.c, emissiveIntensity: k === 6 ? 0.45 : 0.22 } : {};
+  const mc = std(sp.c, { roughness: 0.4, metalness: 0.25, ...glow }), mb = std(sp.b, { roughness: 0.5 }), mf = std(sp.f, { roughness: 0.6, side: THREE.DoubleSide });
+  const black = std(0x111111);
+  const a = 0.3 * sp.L, h = 0.13 * sp.H * 2, w = 0.11 * sp.W * 2;   // 몸 반지름 (길이·높이·폭)
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), mc); body.scale.set(a, h, w); g.add(body);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), mb); belly.scale.set(a * 0.97, h * 0.55, w * 0.97); belly.position.y = -h * 0.38; g.add(belly);
+  if (sp.hump) { const hp = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), mc); hp.scale.set(a * 0.35, h * 0.55, w * 0.8); hp.position.set(a * 0.55, h * 0.55, 0); g.add(hp); }
+  const rx = (x) => Math.sqrt(Math.max(0, 1 - (x / a) * (x / a)));
+  // 줄무늬(세로)
+  if (sp.bars) for (const f of sp.bars[1]) { const x = f * a * 1.4, r = rx(x); const bar = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), std(sp.bars[0])); bar.scale.set(0.012, h * r * 1.03, w * r * 1.03); bar.position.set(x, 0.0, 0); const t = bar; t.userData.cap = 1; g.add(t); bar.geometry.translate(0, 0, 0); bar.scale.y = h * r * 0.5 * 1.1; bar.position.y = h * r * 0.55; }
+  // 가로 띠 / 옆줄
+  if (sp.band || sp.line) { const bd = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 6), std(sp.band || sp.line)); bd.scale.set(a * 0.92, 0.02, w * 1.04); bd.position.y = sp.line ? h * 0.15 : 0; g.add(bd); }
+  // 점
+  if (sp.spots) {
+    const [col, n, where] = sp.spots; const sm = std(col);
+    for (let i = 0; i < n; i++) {
+      const x = (((i * 0.6180339) % 1) * 1.5 - 0.7) * a, r = rx(x);
+      const side = i % 2 ? 1 : -1, yy = where === 'back' ? h * r * 0.7 : where === 'top' ? h * 0.5 : h * r * ((i * 0.37) % 0.8 - 0.3);
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(where === 'back' && col === 0xffffff ? 0.028 : 0.022, 6, 5), sm);
+      dot.scale.set(1, 1, 0.4);
+      if (where === 'top') { dot.position.set(x, h * 1.0 * Math.sqrt(Math.max(0.1, 1 - (x / a) ** 2)), side * w * 0.45 * ((i % 3) + 1) / 3); }
+      else dot.position.set(x, yy, side * w * Math.sqrt(Math.max(0.05, 1 - (x / a) ** 2 - (yy / h) ** 2)) * 1.0);
+      g.add(dot);
+    }
   }
-  if (k >= 4) {   // 갈라진 꼬리 + 등 가시
-    const t2 = tail.clone(); t2.rotation.z = Math.PI / 2 + 0.5; t2.position.set(-0.36, 0.06, 0); tail.rotation.z = Math.PI / 2 - 0.5; tail.position.y = -0.06; g.add(t2);
-    for (let i = 0; i < 4; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.09, 4), lite); sp.position.set(0.12 - i * 0.1, 0.14 - Math.abs(i - 1.2) * 0.01, 0); g.add(sp); }
+  // 비단잉어 얼룩
+  if (sp.koi) { [[0.3, 0.6, sp.koi[0]], [-0.15, 0.7, sp.koi[0]], [-0.5, 0.55, sp.koi[1]], [0.05, 0.3, sp.koi[1]]].forEach(([fx, fz, col], i) => { const p = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), std(col)); p.scale.set(0.09, 0.03, 0.07); p.position.set(fx * a, h * rx(fx * a) * 0.98, (i % 2 ? 1 : -1) * w * 0.25); g.add(p); }); }
+  // 눈
+  const eyeR = 0.03 + k * 0.004;
+  for (const sz of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(eyeR, 8, 6), black); e.position.set(a * 0.78, h * 0.25, sz * w * 0.78); if (sp.flat) { e.position.set(a * 0.7, h * 1.0, sz * w * 0.22); } g.add(e); }
+  // 입·주둥이
+  if (sp.bill) { const bl = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.55, 6), std(0x20325a)); bl.rotation.z = -Math.PI / 2; bl.position.x = a + 0.26; g.add(bl); }
+  if (sp.snout) { const sn = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.25, 6), mc); sn.rotation.z = -Math.PI / 2; sn.position.x = a + 0.1; g.add(sn); }
+  if (sp.bigMouth) { const mo = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), black); mo.scale.set(0.05, 0.02, w * 0.5); mo.position.set(a * 0.97, -h * 0.1, 0); g.add(mo); }
+  if (sp.wide) { const mo = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), black); mo.scale.set(0.03, 0.02, w * 0.75); mo.position.set(a * 0.99, -h * 0.1, 0); g.add(mo); }
+  if (sp.whiskers) for (const sz of [-1, 1]) { const wk = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.002, 0.2, 4), mb); wk.position.set(a * 0.95, -h * 0.25, sz * w * 0.4); wk.rotation.set(sz * 0.7, 0, 1.3); g.add(wk); }
+  // 꼬리
+  const tx = -a * 0.98;
+  if (sp.tail === 'fork' || sp.tail === 'moon') { const open = sp.tail === 'moon' ? 0.75 : 0.5; for (const s2 of [-1, 1]) { const t = new THREE.Mesh(new THREE.ConeGeometry(h * 0.7, 0.26, 3), mf); t.rotation.z = Math.PI / 2 + s2 * open; t.position.set(tx - 0.1, s2 * h * 0.55, 0); t.scale.set(1, 1, 0.2); g.add(t); } }
+  else if (sp.tail === 'shark') { const t1 = new THREE.Mesh(new THREE.ConeGeometry(h * 0.8, 0.4, 3), mf); t1.rotation.z = Math.PI / 2 + 0.55; t1.position.set(tx - 0.14, h * 0.6, 0); t1.scale.set(1, 1, 0.2); const t2 = new THREE.Mesh(new THREE.ConeGeometry(h * 0.45, 0.22, 3), mf); t2.rotation.z = Math.PI / 2 - 0.5; t2.position.set(tx - 0.08, -h * 0.35, 0); t2.scale.set(1, 1, 0.2); g.add(t1, t2); }
+  else { const t = new THREE.Mesh(new THREE.ConeGeometry(h * 0.75, 0.22, 4), mf); t.rotation.z = Math.PI / 2; t.position.set(tx - 0.08, 0, 0); t.scale.set(1, 1, 0.25); g.add(t); }
+  // 등·가슴 지느러미
+  if (!sp.flat) {
+    const dn = sp.sail ? 1.8 : 1, df = new THREE.Mesh(new THREE.ConeGeometry(h * 0.45 * dn, h * 1.1 * dn, 3), mf); df.position.set(sp.longDorsal ? 0 : -a * 0.1, h * 1.05, 0); df.scale.set(sp.longDorsal ? 2.2 : 1.2, 1, 0.12); g.add(df);
+    for (const sz of [-1, 1]) { const pf = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 3), mf); pf.position.set(a * 0.35, -h * 0.35, sz * w * 0.95); pf.rotation.set(sz * 1.2, 0, 0.7); pf.scale.set(1, 1, 0.25); g.add(pf); }
+  } else {   // 광어: 몸 둘레의 얇은 지느러미
+    const fr = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 6), mf); fr.scale.set(a * 1.02, 0.012, w * 1.1); fr.position.y = -h * 0.2; g.add(fr);
   }
-  if (k >= 5) {   // 수염 + 머리 지느러미
-    for (const sz of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.22, 4), lite); w.position.set(0.33, -0.03, sz * 0.05); w.rotation.set(sz * 0.6, 0, 1.3); g.add(w); }
-    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.2, 5), lite); crest.position.set(0.16, 0.2, 0); crest.rotation.z = -0.5; g.add(crest);
-  }
-  if (k === 6) {   // 전설: 황금 뿔·후광
-    for (const sz of [-1, 1]) { const h = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.2, 5), std(0xfff3b0, { emissive: 0xffd24a, emissiveIntensity: 0.8 })); h.position.set(0.2, 0.17, sz * 0.05); h.rotation.set(sz * 0.3, 0, -0.5); g.add(h); }
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.012, 8, 36), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.8 })); halo.rotation.y = Math.PI / 2; halo.position.x = 0.05; g.add(halo);
-    const aura = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.16, depthWrite: false })); aura.scale.set(1.3, 0.8, 0.8); g.add(aura);
+  if (sp.spiny) for (let i = 0; i < 5; i++) { const sx = a * (0.5 - i * 0.22); const spn = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.09, 4), mf); spn.position.set(sx, h * (1.0 + 0.03), 0); g.add(spn); }
+  if (sp.finlets) for (let i = 0; i < 4; i++) { const fl = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.05, 3), sp.yellowFin ? std(0xf2d338) : mf); fl.position.set(-a * (0.55 + i * 0.1), h * 0.5, 0); fl.rotation.z = Math.PI / 2; g.add(fl); }
+  if (sp.scutes) for (let i = 0; i < 8; i++) for (const sy of [0.85, -0.2]) { const sc = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.05, 4), std(0x3a424a)); sc.position.set(a * (0.65 - i * 0.18), h * sy * rx(a * (0.65 - i * 0.18)) + (sy > 0 ? 0.02 : 0), w * (sy > 0 ? 0 : 0.85)); if (sy < 0) { const sc2 = sc.clone(); sc2.position.z = -sc.position.z; g.add(sc2); } g.add(sc); }
+  if (sp.rainbow) { ['#ff4d4d', '#ffd24d', '#4dff88', '#4db8ff'].forEach((c, i) => { const s7 = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.35 })); s7.scale.set(a * 0.7, 0.012, w * 1.02); s7.position.set(-a * 0.05, h * (0.15 + i * 0.2), 0); g.add(s7); }); }
+  if (sp.ears) for (const sz of [-1, 1]) { const ear = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mc); ear.position.set(a * 0.6, h * 1.15, sz * w * 0.55); g.add(ear); const inr = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), std(0xffb6a0)); inr.position.set(a * 0.62, h * 1.17, sz * w * 0.56); g.add(inr); }
+  if (sp.glass) body.material.transparent = true, body.material.opacity = 0.85;
+  if (k === 6) {   // 전설: 후광과 기운
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(Math.max(0.3, h * 1.7), 0.012, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.8 })); halo.rotation.y = Math.PI / 2; halo.position.x = a * 0.3; g.add(halo);
+    const aura = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.12, depthWrite: false })); aura.scale.set(a * 1.5, h * 2.6, w * 2.4); g.add(aura);
   }
   g.scale.setScalar(FISH_SIZE[k] * size);
   return g;
 }
+const FISH_SIZE = [0.55, 0.7, 0.85, 1.0, 1.15, 1.35, 1.6];
 
 export function createFishing({ scene, world, fx, sound, player, avatar, toast }) {
   // ── 부두 모양 ──
@@ -96,7 +143,7 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
   const stored = [];   // {g, name}
   function renderBucket() {
     inBucket.clear();
-    stored.slice(-6).forEach((f, i) => { const o = makeFish(GRADES.findIndex((x) => x.g === f.g), 0.4); o.rotation.set(0.2, i * 1.1, 1.2 + (i % 2) * 0.3); o.position.set(Math.sin(i * 2) * 0.08, 0.3 + i * 0.012, Math.cos(i * 2) * 0.08); inBucket.add(o); });
+    stored.slice(-6).forEach((f, i) => { const o = makeFish(f.name, GRADES.findIndex((x) => x.g === f.g), 0.4); o.rotation.set(0.2, i * 1.1, 1.2 + (i % 2) * 0.3); o.position.set(Math.sin(i * 2) * 0.08, 0.3 + i * 0.012, Math.cos(i * 2) * 0.08); inBucket.add(o); });
   }
   // 낚싯대·찌·낚싯줄
   const rod = new THREE.Group();
@@ -112,8 +159,9 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
     get active() { return S.st !== 'off'; },
     get holding() { return !!S.fish; },
     get carryPose() { return S.st !== 'off' || !!S.fish; },
-    stored, S, get R() { return R; },
-    debugHold(k) { S.fishMesh?.removeFromParent(); S.fish = { g: GRADES[k].g, name: 'test' }; S.fishMesh = makeFish(k, 1); S.fishMesh.position.set(0, 0.02, 0.16); avatar.holdSlot.add(S.fishMesh); },
+    stored, S, tickCam(dt) { if (S.camT > 0) S.camT -= dt; return S.camT > 0; },
+    get R() { return R; },
+    debugHold(k, i = 0) { S.fishMesh?.removeFromParent(); S.fish = { g: GRADES[k].g, name: GRADES[k].names[i] }; S.fishMesh = makeFish(S.fish.name, k, 1); S.fishMesh.position.set(0, 0.02, 0.16); avatar.holdSlot.add(S.fishMesh); },
   };
 
   function stopFishing(silent) {
@@ -175,14 +223,15 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
     uProg.style.height = (R.prog * 100) + '%'; uProg.style.background = R.prog > 0.66 ? '#4cc38a' : R.prog > 0.33 ? '#f2b33d' : '#e5312f';
     ui.classList.toggle('in', inside);
     if (R.prog >= 1) landFish(k);
-    else if (R.prog <= 0) { showReel(false); S.st = 'wait'; S.wait = rnd(2, 5); toast('놓쳤어요', 1600); sound.fail?.(); }
+    else if (R.prog <= 0) { showReel(false); S.st = 'wait'; S.wait = rnd(2, 5); toast('놓쳤어요', 1600); sound.miss?.(); }
   }
   function landFish(k) {
     const G = GRADES[k];
     showReel(false);
     S.fish = { g: G.g, name: G.names[Math.floor(Math.random() * G.names.length)] };
     stopFishing(true);
-    S.fishMesh = makeFish(k, 1); S.fishMesh.rotation.set(0, 0, 0); S.fishMesh.position.set(0, 0.02, 0.16);   // 가로로 들기 (머리가 옆)
+    S.camT = 3.2; player.vy = 6.2; player.onGround = false; player.rest = null;   // 폴짝! 그리고 얼굴이 화면 쪽으로
+    S.fishMesh = makeFish(S.fish.name, k, 1); S.fishMesh.rotation.set(0, 0, 0); S.fishMesh.position.set(0, 0.02, 0.16);   // 가로로 들기 (머리가 옆)
     avatar.holdSlot.add(S.fishMesh);
     sound.ding?.(); fx.splash(new THREE.Vector3(player.pos.x, 0.1, player.pos.z - 4.2), 14, 1.2);
     if (k >= 4) { sound.cheer?.(0.7); fx.confetti(new THREE.Vector3(player.pos.x, 1.8, player.pos.z), k === 4 ? 24 : 60); }

@@ -183,6 +183,8 @@ export const sfx = {
   // 조개가 열리는 소리 / 스파클러 지글거림
   shell() { tone({ freq: 700, freqEnd: 1400, dur: 0.12, vol: 0.06, type: 'sine' }); tone({ freq: 1180, dur: 0.5, vol: 0.05, delay: 0.1 }); tone({ freq: 1760, dur: 0.6, vol: 0.04, delay: 0.2 }); },
   sparkle(v = 1) { noiseHit({ dur: 0.05, type: 'highpass', freq: 5200 + Math.random() * 2500, q: 0.6, vol: 0.05 * v }); },
+  // 아쉬운 소리: 뿌~ 뿌~ 뿌우~ (내려가는 세 음)
+  miss() { [[392, 349], [349, 311], [294, 196]].forEach(([f, e], i) => tone({ freq: f, freqEnd: e, dur: i === 2 ? 0.7 : 0.28, vol: 0.085, type: 'triangle', delay: i * 0.3, attack: 0.03 })); },
   fail() { tone({ freq: 330, freqEnd: 180, dur: 0.4, vol: 0.09, type: 'triangle' }); },
   win() { [523, 659, 784, 1047].forEach((f, i) => tone({ freq: f, dur: 0.35, vol: 0.08, delay: i * 0.09, type: 'triangle' })); },
   // 응원: 여러 사람이 "와~" 하는 소리 (모음 포먼트)

@@ -1370,7 +1370,8 @@ async function main() {
     const skyWant = (cam.skyManual || cam.skyTimer > 0) && !player.stick;
     cam.drawK += ((player.stick ? 1 : 0) - cam.drawK) * (1 - Math.exp(-4 * dt));
     cam.skyK += ((skyWant ? 1 : 0) - cam.skyK) * (1 - Math.exp(-3 * dt));
-    if (cam.autoYaw > 0) { cam.autoYaw -= dt; let d = 0 - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-3 * dt)); }
+    if (fishing.tickCam(dt)) { let d = player.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const k2 = 1 - Math.exp(-5 * dt); cam.yaw += d * k2; cam.dist += (3.3 - cam.dist) * k2; cam.autoYaw = 0; }
+    else if (cam.autoYaw > 0) { cam.autoYaw -= dt; let d = 0 - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-3 * dt)); }
     cam.look.lerp(target, 1 - Math.exp(-10 * dt));
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     const px = cam.look.x + Math.sin(cam.yaw) * cp * cam.dist;
