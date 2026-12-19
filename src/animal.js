@@ -435,7 +435,7 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     g.fillStyle = '#1d3347'; g.strokeStyle = '#1d3347'; g.lineWidth = 3; g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeText(text, 320, 62); g.fillText(text, 320, 62);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-    bubble.scale.set(1.5, 0.42, 1); bubble.center.set(0.5, 0.0); bubble.position.set(0, ((acc.hat?.visible || acc.helmet?.visible) ? 0.66 : 0.42) + 0.14, 0); bubble.renderOrder = 6;
+    bubble.scale.set(1.5, 0.42, 1); bubble.center.set(0.5, 0.0); bubble.position.set(0, ((acc.hat?.visible || acc.helmet?.visible) ? 0.66 : acc.cape?.visible ? 0.6 : 0.42) + 0.14, 0); bubble.renderOrder = 6;
     head.add(bubble); sayT = dur;
   }
   // 해수욕장 필수 아이템 (대여소에서 5분)
@@ -468,21 +468,24 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     const gsCap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.05, 10), new THREE.MeshBasicMaterial({ color: 0xff8a2a })); gsCap.position.y = 0.2; gs.add(gsCap);
     arms[1].p.add(gs); acc.glowstick = gs;
 
-    // 무지개 수영복 (보물찾기 진짜 보물, 24시간): 허리 아래를 감싸는 7색 가로 줄무늬 수영복 (내부 이름은 'cape' 그대로)
+    // 무지개 파마머리 (보물찾기 진짜 보물, 24시간): 머리 위·뒤쪽에 7색 곱슬 뭉치 (내부 이름은 'cape' 그대로)
     const cape = new THREE.Group();
     {
-      const cv = document.createElement('canvas'); cv.width = 16; cv.height = 140; const cx = cv.getContext('2d');
-      const rb = ['#ff5252', '#ff9f43', '#ffe14d', '#5fd068', '#4dabf7', '#5c6bd6', '#b36bd8'];
-      rb.forEach((c, k) => { cx.fillStyle = c; cx.fillRect(0, k * 20, 16, 21); });
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, emissive: 0x1a1a1a });
-      // 몸통(구) 위쪽 허리선에서 아래쪽 가랑이까지의 띠
-      const suit = new THREE.Mesh(new THREE.SphereGeometry(0.34, 28, 14, 0, Math.PI * 2, 1.68, 0.86), mat);
-      suit.scale.set(1.04, 1.12, 1.18); suit.position.set(0, 0.5, 0.03); cape.add(suit);
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.335, 0.012, 8, 36), new THREE.MeshStandardMaterial({ color: 0xffd34a, roughness: 0.4 }));   // 금빛 허리선
-      band.rotation.x = Math.PI / 2; band.scale.set(1.04, 1.18, 1); band.position.set(0, 0.5 + 0.38 * Math.cos(1.68), 0.03); cape.add(band);
+      const rb = [0xff5252, 0xff9f43, 0xffe14d, 0x5fd068, 0x4dabf7, 0x5c6bd6, 0xb36bd8];
+      const mats = rb.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, emissive: c, emissiveIntensity: 0.12 }));
+      const curl = new THREE.IcosahedronGeometry(1, 1);
+      let n = 0;
+      const put = (theta, phi, r, size) => {
+        const x = Math.sin(theta) * Math.sin(phi) * r * 1.05, y = Math.cos(theta) * r * 0.95, z = Math.sin(theta) * Math.cos(phi) * r;
+        if (z > 0.1 && y < 0.2) return;                      // 얼굴 앞쪽은 비워요
+        if (Math.abs(x) > 0.2 && y < 0.17) return;            // 귀 둘레도 비워요
+        const m = new THREE.Mesh(curl, mats[n++ % 7]); m.position.set(x, y, z); m.scale.setScalar(size * (0.9 + 0.25 * ((n * 7) % 5) / 4)); cape.add(m);
+      };
+      put(0, 0, 0.3, 0.085);
+      for (const [th, cnt, sz] of [[0.5, 6, 0.082], [0.95, 10, 0.085], [1.4, 13, 0.08], [1.75, 14, 0.07]]) for (let k = 0; k < cnt; k++) put(th, (k / cnt) * Math.PI * 2 + th, 0.3 + (th > 1 ? 0.01 : 0.0), sz);
+      for (let k = 0; k < 9; k++) put(0.75 + (k % 3) * 0.35, (k / 9) * Math.PI * 2 + 0.3, 0.37, 0.07);   // 겉에 한 겹 더 (볼륨)
     }
-    cape.visible = false; body.add(cape); acc.cape = cape;
+    cape.visible = false; head.add(cape); acc.cape = cape;
 
     const hat = new THREE.Group();
     const straw = new THREE.MeshStandardMaterial({ color: 0xe9c978, roughness: 0.95 });
@@ -545,12 +548,13 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     accWant[name] = !!on;
     for (const k in acc) acc[k].visible = !!accWant[k];
     if (accWant.glowglass) acc.sunglasses.visible = false;
-    if (accWant.helmet) acc.hat.visible = false;   // 헬멧을 쓰면 밀짚모자는 숨김
+    if (accWant.cape) acc.hat.visible = false;     // 파마머리를 하면 모자는 숨김 (겹침 방지)
+    if (accWant.helmet) { acc.hat.visible = false; acc.cape.visible = false; }   // 헬멧을 쓰면 밀짚모자는 숨김
     if (accWant.vest) acc.lei.visible = false;     // 조끼를 입으면 꽃목걸이는 숨김
     updateNameY();
   }
   // 모자·헬멧을 쓰면 닉네임이 가려지지 않게 위로 올려요
-  function updateNameY() { if (nameSprite) nameSprite.position.y = (acc.hat?.visible || acc.helmet?.visible) ? 0.66 : 0.42; }
+  function updateNameY() { if (nameSprite) nameSprite.position.y = (acc.hat?.visible || acc.helmet?.visible) ? 0.66 : acc.cape?.visible ? 0.6 : 0.42; }
   // ── 흙투성이 (자주 넘어지면 더러워지고 샤워하면 깨끗해져요) ──
   const baseFur = new THREE.Color(fur), baseBelly = new THREE.Color(belly), MUD = new THREE.Color(0x4a2f1a);
   let mud = 0;
