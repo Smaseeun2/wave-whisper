@@ -638,6 +638,7 @@ export function buildWorld(scene, fx) {
     }
   }
 
+  mark(_c0, _k0);   // 불꽃놀이 발사대·모양 판까지만 (밤 전용)
   // ── 라이프가드 타워 ──
   {
     const g = new THREE.Group();
@@ -787,7 +788,7 @@ export function buildWorld(scene, fx) {
     shells.make = makeShell;
   }
 
-  mark(_c0, _k0); _c0 = group.children.length; _k0 = circles.length;
+  _c0 = group.children.length; _k0 = circles.length;
   // ── 스파클러 상자 (밤) ──
   const sparklerBox = { x: PLACES.launcher.x - 3.4, z: PLACES.launcher.z + 0.4 };
   {

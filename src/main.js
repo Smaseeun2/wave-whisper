@@ -1417,6 +1417,22 @@ async function main() {
   }
 
   // ── 카메라 ──
+  // 물고기를 잡으면 카메라가 얼굴 쪽으로 돌아왔다가, 움직이면 원래 시야로 돌아가요
+  let fishSaved = null;
+  function fishCam(dt) {
+    if (fishing.tickCam(dt)) {
+      if (!fishSaved) fishSaved = { yaw: cam.yaw, dist: cam.dist };
+      let d = player.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const k2 = 1 - Math.exp(-5 * dt);
+      cam.yaw += d * k2; cam.dist += (3.3 - cam.dist) * k2; cam.autoYaw = 0; return true;
+    }
+    if (fishSaved && Math.hypot(player.vel.x, player.vel.z) > 0.3) {
+      let d = fishSaved.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const k2 = 1 - Math.exp(-5 * dt);
+      cam.yaw += d * k2; cam.dist += (fishSaved.dist - cam.dist) * k2; cam.autoYaw = 0;
+      if (Math.abs(d) < 0.03 && Math.abs(fishSaved.dist - cam.dist) < 0.05) fishSaved = null;
+      return true;
+    }
+    return false;
+  }
   function updateCamera(dt) {
     const target = tmp.set(player.pos.x, (player.swimming ? 0.5 : heightAt(player.pos.x, player.pos.z) + player.jumpY * 0.6) + 1.1, player.pos.z);
     if (!entered) cam.yaw += dt * 0.1;
@@ -1426,7 +1442,7 @@ async function main() {
     cam.skyK += ((skyWant ? 1 : 0) - cam.skyK) * (1 - Math.exp(-3 * dt));
     if (player.rest?.spot?.kind === 'bench' && camTouchT > 0) camTouchT -= dt;
     if (player.rest?.spot?.kind === 'bench' && camTouchT <= 0) { let d = 0 - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-3 * dt)); cam.dist += (Math.min(cam.dist, 6.5) - cam.dist) * (1 - Math.exp(-3 * dt)); cam.autoYaw = 0; }
-    else if (fishing.tickCam(dt)) { let d = player.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const k2 = 1 - Math.exp(-5 * dt); cam.yaw += d * k2; cam.dist += (3.3 - cam.dist) * k2; cam.autoYaw = 0; }
+    else if (fishCam(dt)) { /* 물고기 잡은 연출 카메라 */ }
     else if (cam.autoYaw > 0) { cam.autoYaw -= dt; let d = 0 - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-3 * dt)); }
     if (bb.active && bb.state.playerState === 'seat') { target.copy(avatar.root.position); target.y += 0.9; }   // 바나나보트: 내 수달(내 좌석)이 화면 가운데에 오도록
     cam.look.lerp(target, 1 - Math.exp(-10 * dt));
