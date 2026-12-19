@@ -1,6 +1,7 @@
 // 해수욕장의 소품들: 코트, 대여소, 모닥불, 발사대, 부표, 야자수, 가로등, 갈매기, 게, 비치볼, 비치체어/타올
 import { makeShell } from './shell.js';
 import { makeGull, flapGull } from './gull.js';
+import { createAnimal } from './animal.js';
 import * as THREE from 'three';
 import { heightAt, SWIM_FREE, SWIM_TUBE } from './terrain.js';
 import { SHAPES, genPoints, iconCanvas } from './shapes.js';
@@ -439,6 +440,9 @@ export function buildWorld(scene, fx) {
       g.add(s);
     }
     for (const x of [-3, 3]) g.add(cyl(0.07, 0.07, 3.0, MAT.pole, x, 1.5, -1.65));
+    // 대여소 아저씨 수달 (카운터 안쪽에서 손님을 봐요)
+    hut.vendor = createAnimal({ fur: 0x9c7a55 }); hut.vendor.setAccessory('hat', true); hut.vendor.setAccessory('sunglasses', true);
+    hut.vendor.root.position.set(1.4, 0.2, -0.15); hut.vendor.root.rotation.y = Math.PI; g.add(hut.vendor.root);
     // ── 대여소 안쪽 꾸미기 ──
     {
       const wood = std(0xb07a46, { roughness: 0.8 }), woodD = MAT.woodDark;
@@ -1196,7 +1200,7 @@ export function buildWorld(scene, fx) {
     nightRope.visible = isNight;
     for (const o of nightOnly) o.visible = isNight;
     for (const c of nightCircles) c.r = isNight ? c.r0 : 0;
-    hut.closed.visible = isNight;
+    hut.closed.visible = isNight; if (hut.vendor) hut.vendor.root.visible = !isNight;
     if (court.sign) court.sign.userData.face.material.emissiveIntensity = 0.25 + n * 0.5;
   }
 
@@ -1204,6 +1208,7 @@ export function buildWorld(scene, fx) {
   const tmp = new THREE.Vector3();
   function update(dt, time, night, camPos, sound, flash) {
     updateBuoys(time);
+    if (hut.vendor && hut.vendor.root.visible) hut.vendor.update(dt, { mode: 'idle', speed: 0, t: time });
     photo.lampMat.emissiveIntensity = photo.countdown ? (Math.sin(time * 16) > 0 ? 2.5 : 0.1) : (Math.sin(time * 2.2) > 0.8 ? 1.2 : 0.1);
     // 갈매기
     for (const g of gulls) {

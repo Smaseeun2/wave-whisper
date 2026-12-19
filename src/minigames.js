@@ -337,6 +337,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
 
   // ───────── 4) 보물찾기: 네모난 모래밭에서 1분 안에 묻힌 보물 5개를 파내요 ─────────
   const treasure = (() => {
+    const TEST_HINT = true;   // 테스트용 힌트(보라색 원). 필요 없어지면 false
     const FX = 65, FZ = 31, W = 18, D = 14, N = 5, LIMIT = 60, DIG_R = 1.1;
     const st = { x: FX, z: FZ - D / 2 - 1.6, f: [0, 1] };
     station(st, '🧭 보물찾기', '1분 안에 보물 5개!', 0xe0a526);
@@ -434,7 +435,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
       },
       openChest(m) {
         m.opened = true; s.opened++;
-        const loot = pickLoot(); s.loot.push(loot);
+        const loot = api.forceKey ? LOOT.find((q) => q.kind === 'key') : pickLoot(); s.loot.push(loot);
         const p = new THREE.Vector3(m.cx, gy(m.cx, m.cz) + 0.5, m.cz);
         m.open = 0; sound.shell?.(); fx.sparkle(p, col(0xfff2b0), 14);
         const sp = emojiSprite(loot.ico); sp.position.copy(p); root.add(sp); m.objs.push(sp); m.sp = sp; m.spT = 0;
@@ -455,6 +456,11 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
           };
           let rx = FX, rz = FZ, g2 = 0; do { rx = FX + (Math.random() - 0.5) * (W - 4.5), rz = FZ + (Math.random() - 0.5) * (D - 4.5); } while (g2++ < 120 && !bare(rx, rz));
           s.real = { x: rx, z: rz, found: false, opened: false, cool: 0 };
+          if (TEST_HINT) {   // [테스트용] 진짜 상자가 묻힌 곳을 보라색 원으로 표시 (잘 되면 이 표시를 없앨 예정)
+            const hint = new THREE.Mesh(new THREE.CircleGeometry(DIG_R, 28), new THREE.MeshBasicMaterial({ color: 0xc43bff, transparent: true, opacity: 0.55, depthWrite: false }));
+            hint.rotation.x = -Math.PI / 2; hint.position.set(rx, gy(rx, rz) + 0.05, rz); root.add(hint); s.real.hint = hint;
+            marks.push({ x: 1e9, z: 1e9, objs: [hint] });
+          }
           toast('열쇠에 맞는 진짜 보물상자가 모래 어딘가에 묻혀 있어요! 밟으면 넘어지니 조심!', 4200);
         } else toast(`${loot.ico} ${loot.msg}`, 2800);
         if (onSay) onSay(loot.say);
@@ -478,6 +484,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         if (s.pant > 0) { s.pant -= dt; player.vel.multiplyScalar(0.85); if (s.pant <= 0 && onSay) onSay('휴, 다시 파자!'); }
         this.paintScore();
         if (s.t <= 0) { this.done(); return; }
+        if (s.real?.hint) { s.real.hint.visible = !s.real.found; s.real.hint.material.opacity = 0.4 + 0.25 * Math.sin(performance.now() / 250); }
         if (s.real && !s.real.found) { s.real.cool -= dt; if (s.real.cool <= 0 && Math.hypot(s.real.x - player.pos.x, s.real.z - player.pos.z) < 0.85) { s.real.cool = 2.5; if (onTrip) onTrip(); } }
         // 가장 가까운 보물까지의 거리로 열기(0~1)를 계산 → 막대 · 소리 · 진동
         let d = 1e9; for (const q of s.list) if (!q.found) d = Math.min(d, Math.hypot(q.x - player.pos.x, q.z - player.pos.z));
