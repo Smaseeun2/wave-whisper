@@ -81,8 +81,18 @@ async function main() {
   const spotPos = pickSpotPosition(world, npcs.spotPositions, { x0: -10, x1: 12, z0: 20, z1: 27 });
   const spotColor = pick(SPOT_COLORS);
   const mySpot = placeSpot(scene, spotKind, spotColor, spotPos, true);
+  // 처음 접속하면 모래사장의 아무 데서나 시작 (건물·구조물과 겹치지 않는 곳)
+  const spawn = (() => {
+    for (let i = 0; i < 60; i++) {
+      const x = rnd(-62, 62), z = rnd(6, 34);
+      if (world.boxes.some((b) => x > b.minx - 1.2 && x < b.maxx + 1.2 && z > b.minz - 1.2 && z < b.maxz + 1.2)) continue;
+      if (world.circles.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 1.2)) continue;
+      return { x, z };
+    }
+    return { x: spotPos.x, z: spotPos.z - 8 };
+  })();
   const player = {
-    pos: new THREE.Vector3(spotPos.x + rnd(-1, 1), 0, spotPos.z - 8),
+    pos: new THREE.Vector3(spawn.x, 0, spawn.z),
     vel: new THREE.Vector3(), yaw: Math.PI, vy: 0, jumpY: 0, onGround: true,
     swimming: false, depth: 0, tripT: -1, rest: null, emote: null, emoteT: 0, hitT: 0,
     carry: null, stick: null, sparkler: null, boostT: 0, crabCool: 0, runToggle: false, escort: null, stride: 0, wasWet: false, swimStep: 0
