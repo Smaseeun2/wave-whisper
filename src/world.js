@@ -478,7 +478,7 @@ export function buildWorld(scene, fx) {
         t.position.set(x + (i ? 0.1 : 0), 1.25 + i * 0.75, 1.38); g.add(t);
       });
       // 가격표 칠판
-      const board = sign('대여 목록\n튜브 · 선글라스\n모자 · 꽃목걸이\n광고 1회 = 5분', { w: 1.15, h: 0.95, bg: '#1f3a33', fg: '#f4f1ea', font: 'bold 44px "Malgun Gothic",sans-serif', post: false });
+      const board = sign('대여 목록\n튜브 · 선글라스\n모자 · 꽃목걸이\n1회 = 5분', { w: 1.15, h: 0.95, bg: '#1f3a33', fg: '#f4f1ea', font: 'bold 44px "Malgun Gothic",sans-serif', post: false });
       board.position.set(2.05, 1.7, 1.46); board.rotation.y = Math.PI; g.add(board);
       // 왼쪽 벽에 기댄 서프보드
       [0xff5d73, 0x2fb7c9].forEach((c, i) => {

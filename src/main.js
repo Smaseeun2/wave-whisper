@@ -674,7 +674,7 @@ async function main() {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'rent-item';
       const left = untilOf(it.id) - Date.now();
       b.classList.toggle('on', left > 0);
-      b.innerHTML = `<span class="ic">${it.icon}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="st">${left > 0 ? fmtLeft(left) + ' · 연장' : '광고 보고 5분'}</span>`;
+      b.innerHTML = `<span class="ic">${it.icon}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="st">${left > 0 ? fmtLeft(left) + ' · 연장' : '대여소에서 빌리기'}</span>`;
       b.addEventListener('click', () => { rentalEl.hidden = true; rentItem(it); });
       list.append(b);
     }
