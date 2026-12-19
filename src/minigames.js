@@ -310,11 +310,11 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
     return game;
   })();
 
-  // ───────── 4) 보물찾기: 네모난 모래밭에서 2분 안에 묻힌 보물 5개를 파내요 ─────────
+  // ───────── 4) 보물찾기: 네모난 모래밭에서 1분 안에 묻힌 보물 5개를 파내요 ─────────
   const treasure = (() => {
-    const FX = 66, FZ = 30, W = 12, D = 10, N = 5, LIMIT = 120, DIG_R = 1.1;
+    const FX = 65, FZ = 31, W = 18, D = 14, N = 5, LIMIT = 60, DIG_R = 1.1;
     const st = { x: FX, z: FZ - D / 2 - 1.6, f: [0, 1] };
-    station(st, '🧭 보물찾기', '2분 안에 보물 5개!', 0xe0a526);
+    station(st, '🧭 보물찾기', '1분 안에 보물 5개!', 0xe0a526);
     const field = new THREE.Group(); root.add(field);
     // 모래밭 바닥 + 밧줄 울타리 (입구는 바다 쪽 가운데)
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ color: 0xe9d3a0, roughness: 1 }));
@@ -335,6 +335,8 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xffc933, roughness: 0.3, metalness: 0.6, emissive: 0x6a4500, emissiveIntensity: 0.4 }), woodMat = std(0x8a5a2b);
     const makeChest = () => { const c = new THREE.Group(); c.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, 0.3), woodMat), { }), Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.32), goldMat), { })); c.children[0].position.y = 0.13; c.children[1].position.y = 0.29; const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.46, 10, 1, false, 0, Math.PI), woodMat); lid.rotation.z = Math.PI / 2; lid.rotation.y = Math.PI / 2; lid.position.y = 0.3; c.add(lid); return c; };
     let s = null; const marks = [];
+    const digBtn = document.createElement('button'); digBtn.type = 'button'; digBtn.id = 'mg-dig'; digBtn.hidden = true; document.body.appendChild(digBtn);
+    digBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); game.onDig(); });
     const vib = (ms) => { try { if (matchMedia('(pointer: coarse)').matches && navigator.vibrate) navigator.vibrate(ms); } catch { /* 무시 */ } };
     const game = {
       id: 'treasure', name: '🧭 보물찾기', st,
@@ -345,12 +347,11 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
           if (list.every((q) => Math.hypot(q.x - x, q.z - z) > 2.6)) list.push({ x, z, found: false });
         }
         s = { t: LIMIT, list, found: 0, beep: 0, vibT: 0 };
-        this.phase = 'play'; el.sub.textContent = '모래를 파서 묻힌 보물을 찾아요! 가까울수록 신호가 세져요';
-        el.hpbar.hidden = false; el.hp.style.width = '0%'; el.btn.style.display = 'inline-block'; el.btn.textContent = '파기!';
-        el.hint.textContent = '가까워지면 소리·진동이 빨라져요 · E / Space / 버튼으로 파기 · Esc 그만두기';
+        this.phase = 'play';
+        el.box.hidden = true; digBtn.hidden = false;   // 안내 칸 없이 파기 버튼만
         this.paintScore();
       },
-      paintScore() { const t = Math.max(0, Math.ceil(s.t)); el.score.textContent = `⏱ ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}  ·  💎 ${s.found} / ${N}`; },
+      paintScore() { const t = Math.max(0, Math.ceil(s.t)); digBtn.textContent = `파기!  ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · ${s.found}/${N}`; },
       onDig() {
         if (this.phase !== 'play') return;
         const px = player.pos.x, pz = player.pos.z;
@@ -370,17 +371,15 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
           if (s.found >= N) this.done();
         }
       },
-      done() { this.phase = 'result'; const left = Math.max(0, Math.ceil(s.t)); const val = s.found * 1000 + left; el.hpbar.hidden = true; hideMeter(); finish('treasure', val, s.found >= N ? `보물 ${N}개를 모두 찾았어요! 남은 시간 ${left}초 💎` : `보물 ${s.found} / ${N}개를 찾았어요`); },
-      cleanup() { for (const m of marks) for (const o of m.objs) o.removeFromParent(); marks.length = 0; el.hpbar.hidden = true; el.btn.textContent = '멈추기!'; s = null; },
+      done() { this.phase = 'result'; const left = Math.max(0, Math.ceil(s.t)); const val = s.found * 1000 + left; digBtn.hidden = true; el.box.hidden = false; el.hpbar.hidden = true; hideMeter(); finish('treasure', val, s.found >= N ? `보물 ${N}개를 모두 찾았어요! 남은 시간 ${left}초 💎` : `보물 ${s.found} / ${N}개를 찾았어요`); },
+      cleanup() { for (const m of marks) for (const o of m.objs) o.removeFromParent(); marks.length = 0; digBtn.hidden = true; s = null; },
       tick(dt) {
         if (this.phase !== 'play' || !s) return;
         s.t -= dt; this.paintScore();
         if (s.t <= 0) { this.done(); return; }
         // 가장 가까운 보물까지의 거리로 열기(0~1)를 계산 → 막대 · 소리 · 진동
         let d = 1e9; for (const q of s.list) if (!q.found) d = Math.min(d, Math.hypot(q.x - player.pos.x, q.z - player.pos.z));
-        const c = inField(player.pos.x, player.pos.z) ? clamp(1 - d / 7, 0, 1) : 0;
-        el.hp.style.width = (c * 100).toFixed(0) + '%';
-        el.label.textContent = c > 0.85 ? '🔥 바로 밑이에요!' : c > 0.6 ? '🌡️ 뜨거워요' : c > 0.35 ? '🌤️ 따뜻해요' : c > 0.1 ? '🌫️ 미지근해요' : '❄️ 차가워요';
+        const c = inField(player.pos.x, player.pos.z) ? clamp(1 - d / 7, 0, 1) : 0;   // (화면 표시 없이 소리·진동으로만 알려줘요)
         if (c > 0.1) {
           s.beep -= dt; if (s.beep <= 0) { s.beep = 1.1 - c * 0.95; sound.detect?.(c); }
           s.vibT -= dt; if (s.vibT <= 0) { s.vibT = 0.9 - c * 0.65; vib(Math.round(20 + c * 160)); }   // 가까울수록 길고 잦게 진동
