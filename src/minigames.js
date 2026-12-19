@@ -333,9 +333,9 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
     }
     const inField = (x, z) => Math.abs(x - FX) < W / 2 && Math.abs(z - FZ) < D / 2;
     // 파진 모래: 링 대신, 가장자리가 부드럽게 번지는 어두운 구덩이 + 한쪽에 쌓인 모래 더미
-    const pitTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(70,45,20,1)'); gr.addColorStop(0.55, 'rgba(110,80,44,0.95)'); gr.addColorStop(0.82, 'rgba(160,125,78,0.55)'); gr.addColorStop(1, 'rgba(190,155,105,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    const pitTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(186,158,112,1)'); gr.addColorStop(0.55, 'rgba(205,181,137,0.95)'); gr.addColorStop(0.82, 'rgba(222,203,164,0.55)'); gr.addColorStop(1, 'rgba(232,215,180,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
     const pitGeo = new THREE.CircleGeometry(0.62, 20), pitMat = new THREE.MeshBasicMaterial({ map: pitTex, transparent: true, depthWrite: false });
-    const lumpGeo = new THREE.SphereGeometry(0.16, 8, 6), lumpMat = new THREE.MeshStandardMaterial({ color: 0xdcc490, roughness: 1 });
+    const lumpGeo = new THREE.SphereGeometry(0.16, 8, 6), lumpMat = new THREE.MeshStandardMaterial({ color: 0xe8d7ae, roughness: 1 });
     const bowlGeo = new THREE.SphereGeometry(0.4, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), bowlMat = new THREE.MeshStandardMaterial({ color: 0x7a5a30, roughness: 1, side: THREE.BackSide });
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xffc933, roughness: 0.3, metalness: 0.6, emissive: 0x6a4500, emissiveIntensity: 0.4 }), woodMat = std(0x8a5a2b);
     // 상자 속 물건 (랜덤): kind 'good' 좋아하는 것 · 'bad' 싫어하는 것 · 'gem' · 'paper' · 'key'
