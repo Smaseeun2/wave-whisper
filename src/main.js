@@ -514,7 +514,7 @@ async function main() {
           cands.push({ score: dB / 3.4 * 0.4, label: free ? (face === 'sea' ? '🪑 벤치에 앉기 (최대 4명)' : '🪑 벤치에 앉기 (최대 4명)') : '벤치가 가득 찼어요', enabled: !!free && !busyHands, run: () => toggleSpot(free, face) });
         }
         const dC = Math.hypot(px - ph.camObj.x, pz - ph.camObj.z), dH = Math.hypot(px - ph.x, pz - ph.z);
-        if (dC < 2.8 || dH < 4.5) cands.push({ score: dC < 2.8 ? dC / 2.8 * 0.4 : 0.6, label: pz.on ? '📸 촬영 준비 중… (Esc 취소)' : '📸 포토존 카메라 · 8초 뒤 촬영 (벤치에 앉거나 포즈!)', enabled: !pz.on && !busyHands, run: () => startPhoto(8) });
+        if (dC < 2.8 || dH < 4.5) cands.push({ score: dC < 2.8 ? dC / 2.8 * 0.4 : 0.6, label: pz.on ? '📸 촬영 준비 중… (Esc 취소)' : '📸 포토존 카메라 · 8초 뒤 촬영', enabled: !pz.on && !busyHands, run: () => startPhoto(8) });
       }
       if (ds < 2.6) cands.push({ score: ds / 2.6 * 0.45, label: spotKind === 'chair' ? '내 비치체어에 앉기' : '내 타올에 눕기', enabled: true, run: () => toggleSpot(mySpotRef) });
       // 다른 동물의 자리도 주인이 자리를 비웠으면 앉거나 누울 수 있어요
@@ -533,7 +533,7 @@ async function main() {
     { const sb = world.court.scoreboard, dsb = Math.hypot(px - sb.x, pz - sb.z);
       if (dsb < 2.8) cands.push({ score: dsb / 2.8 * 0.35, label: night ? '점수판은 낮에만 써요' : (match.on ? '🏐 점수내기 끝내기' : `🏐 점수내기 시작 (${match.target}점 먼저)`), enabled: !night, run: toggleMatch }); }
     // 미니게임
-    for (const c of mg.cands(px, pz)) cands.push(c.enabled && (player.carry || player.stick || player.rest || player.sparkler) ? { ...c, enabled: false, label: '손을 비우고 앉지 않은 상태에서 시작해요' } : c);
+    for (const c of mg.cands(px, pz)) cands.push(c.enabled && !c.always && (player.carry || player.stick || player.rest || player.sparkler) ? { ...c, enabled: false, label: '손을 비우고 앉지 않은 상태에서 시작해요' } : c);
     // 바나나보트
     for (const c of bb.cands(px, pz, night, !!(player.carry || player.stick || player.sparkler || player.escort || mg.active || pz.on || player.rest))) cands.push(c);
     for (const c of food.cands(px, pz, night, !!(player.carry || player.stick || player.sparkler || player.escort || mg.active || pz.on || bb.active))) cands.push(c);
@@ -554,7 +554,7 @@ async function main() {
   function startPhoto(sec) {
     if (pz.on) return;
     pz.on = true; pz.t = sec; pz.shown = -1; world.photo.countdown = true;
-    ui.toast(sec > 4 ? '📸 곧 찍어요! 벤치에 앉거나 하트 앞에서 포즈를 취해요' : '📸 웃어요!', 2600);
+    ui.toast(sec > 4 ? '📸 곧 찍어요!' : '📸 웃어요!', 2600);
   }
   function cancelPhoto() { pz.on = false; pz.fire = false; world.photo.countdown = false; pzCount.hidden = true; }
   function updatePhoto(dt) {

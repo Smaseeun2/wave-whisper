@@ -17,7 +17,7 @@ export const PLACES = {
 
 // 미니게임 구역: 비치체어/타올/조개/공 같은 것이 들어오지 않도록 비워 둠
 export const PHOTO = { x: -42, z: 5 };   // 포토존(하트 구조물) 중심
-export const MINI_ZONES = [{ x: 7, z: 41, r: 8 }, { x: 46, z: 38, r: 11 }, { x: -59, z: 21, r: 20 }, { x: PHOTO.x, z: PHOTO.z + 3, r: 9 }, { x: 47, z: 5, r: 9 }, { x: -27, z: 39, r: 14 }, { x: -31, z: 9, r: 6 }, { x: -51.5, z: 47, r: 7 }];
+export const MINI_ZONES = [{ x: 7, z: 41, r: 8 }, { x: 46, z: 38, r: 11 }, { x: -59, z: 21, r: 20 }, { x: PHOTO.x, z: PHOTO.z + 3, r: 9 }, { x: 47, z: 5, r: 9 }, { x: -27, z: 39, r: 14 }, { x: -31, z: 9, r: 6 }, { x: -51.5, z: 47, r: 7 }, { x: 66, z: 30, r: 11 }];
 export const inMiniZone = (x, z, m = 0) => MINI_ZONES.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + m);
 
 export const SPOT_COLORS = [0xff5d73, 0xffb703, 0x06d6a0, 0x118ab2, 0xc77dff, 0xff8fab, 0xf77f00, 0x4cc9f0, 0x80ed99, 0xef476f];
@@ -341,11 +341,6 @@ export function buildWorld(scene, fx) {
   // ── 밤의 수영 금지 줄 (밤에만 보임) ──
   const nightRope = new THREE.Group();
   {
-    for (const x of [-30, 0, 30, 60]) {
-      const s = sign('야간 수영 금지\n06:00 – 19:00', { w: 1.9, h: 0.9, bg: '#b3121b', font: 'bold 52px "Malgun Gothic",sans-serif', post: false });
-      s.position.set(x + 3, 1.2, 0.0);
-      nightRope.add(s, cyl(0.04, 0.04, 1.2, MAT.woodDark, x + 3, 0.6, 0));
-    }
     nightRope.position.set(0, heightAt(0, 3) + 0.02, 3.2);
     nightRope.visible = false;
     group.add(nightRope);
@@ -924,6 +919,30 @@ export function buildWorld(scene, fx) {
     placeY(pg, PX, PZ, 0); group.add(pg);
     circles.push({ x: PX - 2.1, z: PZ, r: 0.3 }, { x: PX + 2.1, z: PZ, r: 0.3 });
   }
+  // ── 수영 안내 포스터 (뒤쪽): 수영 가능 시간 · 야간 수영 금지 ──
+  {
+    const POS = [
+      { t: '수영 가능 시간', sub: '06:00 – 19:00', ico: '🏊', a: '#0b3a6a', b: '#2a8fd0', foot: '안전하게 즐겨요' },
+      { t: '야간 수영 금지', sub: '19:00 – 06:00', ico: '🚫', a: '#4a0b10', b: '#c4262e', foot: '밤에는 바다에 들어가지 마요' }
+    ];
+    const pg = new THREE.Group(), PX = -6, PZ = 43.6;
+    for (const x of [-1.5, 1.5]) pg.add(box(0.16, 2.9, 0.16, MAT.woodDark, x, 1.45, 0));
+    pg.add(box(3.3, 2.5, 0.12, MAT.woodDark, 0, 1.7, -0.02));
+    POS.forEach((P, i) => {
+      const c = document.createElement('canvas'); c.width = 320; c.height = 470; const g = c.getContext('2d');
+      const gr = g.createLinearGradient(0, 0, 0, 470); gr.addColorStop(0, P.a); gr.addColorStop(1, P.b); g.fillStyle = gr; g.fillRect(0, 0, 320, 470);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 8; g.strokeRect(10, 10, 300, 450);
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '150px sans-serif'; g.fillText(P.ico, 160, 190);
+      g.fillStyle = '#ffffff'; g.font = 'bold 44px "Malgun Gothic",sans-serif'; g.fillText(P.t, 160, 322);
+      g.fillStyle = '#ffe08a'; g.font = 'bold 40px "Malgun Gothic",sans-serif'; g.fillText(P.sub, 160, 382);
+      g.fillStyle = '#ffffff'; g.font = 'bold 22px "Malgun Gothic",sans-serif'; g.fillText(P.foot, 160, 428);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 1.94), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+      m.position.set(0.75 - i * 1.5, 1.7, -0.09); m.rotation.y = Math.PI; pg.add(m);
+    });
+    placeY(pg, PX, PZ, 0); group.add(pg);
+    circles.push({ x: PX - 1.5, z: PZ, r: 0.3 }, { x: PX + 1.5, z: PZ, r: 0.3 });
+  }
   // ── 해변 마을 배경 (보드워크 뒤편) ──
   const winMats = [];
   {
@@ -1026,10 +1045,7 @@ export function buildWorld(scene, fx) {
 
   // ── 안내 팻말 ──
   {
-    const s = sign('수영 가능 시간\n06:00 – 19:00', { w: 2.4, h: 1.1, bg: '#0b5aa0', font: 'bold 50px "Malgun Gothic",sans-serif' });
-    placeY(s, -6, 4.5, 1.5); s.rotation.y = 0;
-    group.add(s);
-    circles.push({ x: -6, z: 4.5, r: 0.4 });
+    // (수영 안내는 뒤쪽 포스터로 옮겼어요)
   }
 
 

@@ -210,6 +210,8 @@ export const sfx = {
     g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(g.gain.value, 0.0002), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
     s.stop(t + 0.3); lfo.stop(t + 0.3);
   },
+  // 보물 탐지음: 가까울수록 높고 빠르게 (c: 0~1)
+  detect(c = 0) { tone({ freq: 420 + c * 900, dur: 0.09, vol: 0.05, type: 'triangle' }); },
   hiss() { noiseHit({ dur: 0.3, type: 'highpass', freq: 3000, freqEnd: 6500, q: 0.7, vol: 0.14 }); },
   // 아쉬운 소리: 뿌~ 뿌~ 뿌우~ (내려가는 세 음)
   miss() { [[392, 349], [349, 311], [294, 196]].forEach(([f, e], i) => tone({ freq: f, freqEnd: e, dur: i === 2 ? 0.7 : 0.28, vol: 0.085, type: 'triangle', delay: i * 0.3, attack: 0.03 })); },
