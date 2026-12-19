@@ -1014,9 +1014,9 @@ export function buildWorld(scene, fx) {
       bench.position.set(X0, BY + lift, rz);
       g.add(bench);
       if (lift) { g.add(box(2.2, lift, 0.5, whiteSoft, X0, BY + lift / 2, rz)); }
-      boxes.push({ minx: X0 - 1.2, maxx: X0 + 1.2, minz: rz - 0.3, maxz: rz + 0.3 });
+      boxes.push({ minx: X0 - 1.2, maxx: X0 + 1.2, minz: rz - 0.3, maxz: rz + 0.3, soft: true });   // soft: 카메라는 통과
     });
-    boxes.push({ minx: X0 - 0.8, maxx: X0 + 0.8, minz: Z0 - 0.4, maxz: Z0 + 0.4 });
+    boxes.push({ minx: X0 - 0.8, maxx: X0 + 0.8, minz: Z0 - 0.4, maxz: Z0 + 0.4, soft: true });
     // 앉는 자리 세 곳 (루트 좌표)
     const seatTop = BY + 0.45;
     const seats = [];

@@ -1455,7 +1455,7 @@ async function main() {
     // 대여소 같은 큰 건물에 카메라가 파고들면: 건물이 없는 쪽으로 시점을 천천히 돌리고, 그래도 막히면 건물 앞에서 멈춤
     const rayBlock = (ex, ey, ez) => {
       for (const b of world.boxes) {
-        if (b.maxx - b.minx < 2) continue;
+        if (b.soft || b.maxx - b.minx < 2) continue;
         const m = 0.4;
         for (let i = 1; i <= 16; i++) {
           const k = i / 16;
