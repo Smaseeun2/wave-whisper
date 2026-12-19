@@ -1323,7 +1323,7 @@ async function main() {
     avatar.root.position.set(player.pos.x, y, player.pos.z);
     avatar.root.rotation.y = player.yaw;
     if (player.boostT > 0 && (mode === 'run' || mode === 'walk')) speedN = Math.min(speedN * 0.8, 1.6);
-    avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: (!!player.carry && !vb.active) || fishing.carryPose, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
+    avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: (!!player.carry && !vb.active) || fishing.carryPose, wash: !!player.shower, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
     avatar.setTube(hasTube());
     // 게임 중 공을 든 채 대기(서브 전)
     if (vb.active && vb.state === 'serve' && player.carry) { /* 손에 그대로 */ }
@@ -1343,6 +1343,7 @@ async function main() {
     sh.t += dt;
     const st = showers.stalls[sh.i], p = showers.inside(st);
     player.pos.set(p.x, 0, p.z); player.vel.set(0, 0, 0); player.yaw = Math.PI;
+    cam.yaw = lerpAngle(cam.yaw, Math.PI + 0.25, 1 - Math.exp(-4 * dt)); cam.dist += (5.2 - cam.dist) * (1 - Math.exp(-3 * dt));
     if (player.trips >= 5) avatar.setMud(Math.max(0, 1 - sh.t / 5));
     if (sh.t >= 5) {
       player.shower = null; player.trips = 0; avatar.setMud(0);

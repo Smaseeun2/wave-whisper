@@ -108,7 +108,7 @@ export function createNet({ scene, avatar, myName, getMode, getRoom, onRoom }) {
       const eat = r.eat ? { kind: EAT_KINDS[r.eat[0]] || 'hold', k: r.eat[1] } : null;
       ud.cup.visible = !!eat && eat.kind !== 'cola'; ud.sticks.visible = ud.cup.visible; ud.can.visible = !!eat && eat.kind === 'cola';
       if (r.cup && ud.cup.visible) ud.cup.userData.setLevel(r.cup[0], r.cup[1]);
-      r.a.update(dt, { mode: known.includes(r.mode) ? r.mode : 'idle', speed: r.speed, t: time, eat });
+      r.a.update(dt, { mode: known.includes(r.mode) ? r.mode : 'idle', speed: r.speed, t: time, eat, wash: !!r.raw?.sh });
       r.a.setTube(r.tube);
       r.a.setMud(r.raw && r.raw.md ? 1 : 0);
       const acs = (r.raw && r.raw.ac) || [], key = acs.join(',');

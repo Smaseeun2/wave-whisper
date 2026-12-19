@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { heightAt } from './terrain.js';
 
-export const SHOWERS = [-55, -51.5, -48].map((x) => ({ x, z: 38 }));
+export const SHOWERS = [-55, -51.5, -48].map((x) => ({ x, z: 47 }));
 const W = 1.5, D = 1.6, H = 2.3;
 const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...o });
 const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
@@ -23,7 +23,12 @@ export function createShowers({ scene, world, fx, sound }) {
     g.add(box(W, 0.04, D, std(0x9fb4be), 0, 0.02, 0));
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 8), metal); pipe.position.set(0, 1.7, D / 2 - 0.12); g.add(pipe);
     const head = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.1, 0.07, 14), metal); head.position.set(0, 2.05, D / 2 - 0.3); head.rotation.x = 0.4; g.add(head);
-    const door = box(W - 0.1, 1.25, 0.05, std(0x6fb6d6), 0, 0.68, -D / 2 + 0.02); door.visible = false; g.add(door);
+    // 커튼: 비어 있으면 한쪽으로 모여 있고, 사용 중이면 닫혀서 안쪽 실루엣이 비쳐요
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, W + 0.1, 8), metal); rod.rotation.z = Math.PI / 2; rod.position.set(0, 2.1, -D / 2); g.add(rod);
+    const cc = document.createElement('canvas'); cc.width = 128; cc.height = 64; const cg = cc.getContext('2d'); cg.fillStyle = '#bfe6f5'; cg.fillRect(0, 0, 128, 64); cg.fillStyle = '#ffffff'; for (let k = 0; k < 8; k++) cg.fillRect(k * 16 + 2, 0, 6, 64);
+    const ct = new THREE.CanvasTexture(cc); ct.colorSpace = THREE.SRGBColorSpace;
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(W, 1.95, 12, 1), new THREE.MeshStandardMaterial({ map: ct, transparent: true, opacity: 0.55, side: THREE.DoubleSide, roughness: 0.9, depthWrite: false }));
+    door.position.set(0, 1.1, -D / 2); door.geometry.translate(W / 2, 0, 0); door.position.x = -W / 2; g.add(door);
     const lb = label(); lb.position.set(0, H + 0.4, -D / 2 - 0.16); g.add(lb);
     scene.add(g);
     // 벽은 지나갈 수 없게
@@ -41,7 +46,8 @@ export function createShowers({ scene, world, fx, sound }) {
     update(dt, time, busy) {   // busy: Set of 사용 중인 칸 번호
       for (const s of stalls) {
         const b = busy.has(s.i);
-        s.door.visible = b;
+        s.open = (s.open ?? 1) + ((b ? 0 : 1) - (s.open ?? 1)) * (1 - Math.exp(-6 * dt));
+        s.door.scale.x = 0.18 + 0.82 * (1 - s.open); s.door.position.x = -W / 2 + s.open * 0.0;
         if (b) { s.t = (s.t || 0) - dt; if (s.t <= 0) { s.t = 0.06; tmp.set(s.x, heightAt(s.x, s.z) + 1.9, s.z + D / 2 - 0.35); fx.splash(tmp, 2, 0.35); } }
       }
     }
