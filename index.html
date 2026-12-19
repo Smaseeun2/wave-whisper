@@ -21,7 +21,7 @@
       <div id="me" class="chip" title="내 닉네임">🦦 <b></b></div>
       <div id="chips">
         <div id="chip-tube" class="chip yellow" hidden>🛟 튜브 <b>0:00</b></div>
-        <div id="chip-online" class="chip" hidden>🌐 접속 <b>1</b>명</div>
+        <div id="chip-online" class="chip" hidden><i>☀️ 낮 서버</i> · <b>1</b>명</div>
         <div id="chip-ball" class="chip" hidden>🏐 공을 들고 있어요</div>
       </div>
     </div>
@@ -141,6 +141,15 @@
         <li><b>튜브</b><span>대여소에서 광고를 보면 5분 동안 더 멀리 헤엄칠 수 있어요.</span></li>
         <li><b>밤</b><span>실제 시각을 따라가요. 밤엔 바다·배구장은 닫히고 캠프파이어와 불꽃놀이가 열려요.</span></li>
       </ul>
+      <div class="room-pick" aria-label="입장할 서버">
+        <p class="rp-title">입장할 서버</p>
+        <div class="seg">
+          <label><input type="radio" name="set-time" value="auto" checked><span>⏱️ 자동<small id="rp-auto">지금 시각</small></span></label>
+          <label><input type="radio" name="set-time" value="day"><span>☀️ 낮 서버<small id="rp-day"></small></span></label>
+          <label><input type="radio" name="set-time" value="night"><span>🌙 밤 서버<small id="rp-night"></small></span></label>
+        </div>
+        <p class="fine rp-note">자동은 해가 뜨고 지는 시각(06시·19시)에 맞춰 낮 서버와 밤 서버로 저절로 옮겨 가요.</p>
+      </div>
       <details class="settings" id="settings">
         <summary>⚙️ 설정</summary>
         <div class="set-grid">

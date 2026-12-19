@@ -4,12 +4,23 @@ import * as THREE from 'three';
 const SUNRISE = 6, SUNSET = 19;
 
 // URL ?hour=21.5 로 시각을 고정해 볼 수 있습니다. (테스트/구경용)
+// 테스트용 시간 선택: auto(실제 시각) | day(낮 13시) | night(밤 22시)
+export const timeMode = { v: 'auto' };
 export function getHour() {
   const q = new URLSearchParams(location.search).get('hour');
   if (q !== null && q !== '' && q !== 'auto' && !Number.isNaN(Number(q))) return ((Number(q) % 24) + 24) % 24;
   const d = new Date();
-  return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+  const real = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+  const isDay = real >= SUNRISE && real < SUNSET;
+  // 낮 서버: 낮 시간엔 실제 시각 그대로, 밤 시간엔 한낮(13시) 고정 / 밤 서버: 반대
+  if (timeMode.v === 'day') return isDay ? real : 13;
+  if (timeMode.v === 'night') return isDay ? 22 : real;
+  return real;
 }
+// 지금 시각에 맞는 서버 ('day' | 'night')
+export function realRoom() { const d = new Date(); const h = d.getHours() + d.getMinutes() / 60; return h >= SUNRISE && h < SUNSET ? 'day' : 'night'; }
+// 내가 들어가 있어야 하는 서버: 자동이면 지금 시각을 따라 바뀜
+export const wantedRoom = () => (timeMode.v === 'auto' ? realRoom() : timeMode.v);
 export const hourIsFixed = () => { const q = new URLSearchParams(location.search).get('hour'); return q !== null && q !== '' && q !== 'auto'; };
 
 // 해의 각도: 일출~일몰은 0..π, 밤은 π..2π (지평선 아래)

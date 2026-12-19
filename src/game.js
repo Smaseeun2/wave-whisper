@@ -107,7 +107,7 @@ export function createVolleyball({ scene, world, fx, sound, hooks }) {
   };
 
   // 서브 / 받아치기. holdPos: 공이 손에 있을 때의 위치
-  vb.hit = (playerPos) => {
+  vb.hit = (playerPos, slack = 0) => {
     const b = vb.ball;
     if (!vb.active || !b || vb.hitCooldown > 0) return false;
     const [ta, tb] = oppRange(1.6, 1.0);
@@ -122,7 +122,7 @@ export function createVolleyball({ scene, world, fx, sound, hooks }) {
     }
     if (vb.state !== 'rally' || vb.lastHitter !== 'opp') return false;
     const dx = b.pos.x - playerPos.x, dz = b.pos.z - playerPos.z;
-    if (Math.hypot(dx, dz) > REACH || b.pos.y > 3.2 || onOppSide(b.pos.x)) return false;
+    if (Math.hypot(dx, dz) > REACH + slack || b.pos.y > 3.2 || onOppSide(b.pos.x)) return false;
     launch(b, tgt, rnd(1.25, 1.6));
     vb.lastHitter = 'player'; vb.rally++; vb.oppDecided = false; vb.oppMiss = false; vb.hitCooldown = 0.35;
     sound.hit(1);
@@ -222,6 +222,58 @@ export function createVolleyball({ scene, world, fx, sound, hooks }) {
     opp.root.position.set(oppPos.x, heightAt(oppPos.x, oppPos.z), oppPos.z);
     if (vb.ball) opp.root.rotation.y = Math.atan2(vb.ball.pos.x - oppPos.x, vb.ball.pos.z - oppPos.z) + (vb.active ? 0 : 0);
     opp.update(dt, { mode: oppMode, speed: oppSpeed, t: time, hit: 1 - Math.max(oppHitT, 0) / 0.4 });
+  };
+
+  // ── 멀티플레이: 다른 접속자가 연 게임 구경 / 같이 하기 ──
+  vb.snapshot = (scoreArr) => {
+    if (!vb.active || !vb.ball) return null;
+    const b = vb.ball, p = new THREE.Vector3(); b.mesh.getWorldPosition(p);
+    return { st: vb.state, lh: vb.lastHitter === 'opp' ? 1 : 0, ra: vb.rally, sd: vb.side, bi: Math.max(0, world.balls.indexOf(b)), b: [p.x, p.y, p.z], v: [b.vel.x, b.vel.y, b.vel.z], o: [oppPos.x, oppPos.z], sc: scoreArr || [0, 0, 0] };
+  };
+  const R = vb.remote = { on: false, s: null, ball: null, vel: new THREE.Vector3(), tgt: new THREE.Vector3(), age: 0, reach: false, lh: false, oppMoved: 0 };
+  vb.clearRemote = () => {
+    if (!R.on) return;
+    R.on = false; R.reach = false; R.s = null;
+    if (R.ball) { R.ball.inGame = false; R.ball.vel.set(0, 0, 0); }
+    R.ball = null;
+    if (!vb.active) { opp.root.visible = false; marker.visible = false; shadow.visible = false; }
+  };
+  vb.applyRemote = (s, dt, time, ppos) => {
+    if (!s || vb.active) { vb.clearRemote(); return; }
+    const ball = world.balls[s.bi];
+    if (!ball || ball.carried) { vb.clearRemote(); return; }
+    if (R.ball && R.ball !== ball) { R.ball.inGame = false; }
+    const fresh = !R.on || R.s === null;
+    if (R.s !== s) { R.s = s; R.age = 0; R.vel.set(s.v[0], s.v[1], s.v[2]); R.tgt.set(s.b[0], s.b[1], s.b[2]); }
+    R.on = true; R.ball = ball; ball.inGame = true; ball.carried = false;
+    if (ball.mesh.parent !== scene) scene.attach(ball.mesh);
+    vb.side = s.sd; R.lh = s.lh === 1;
+    R.age += dt;
+    const flying = s.st !== 'serve';
+    const age = Math.min(R.age, 0.4);
+    const ex = R.tgt.x + (flying ? R.vel.x * age : 0), ez = R.tgt.z + (flying ? R.vel.z * age : 0);
+    const ey = R.tgt.y + (flying ? R.vel.y * age - 0.5 * G * age * age : 0);
+    if (fresh) ball.pos.set(ex, ey, ez); else ball.pos.lerp(new THREE.Vector3(ex, Math.max(ey, BR), ez), 1 - Math.exp(-14 * dt));
+    ball.vel.set(R.vel.x, R.vel.y - (flying ? G * age : 0), R.vel.z);
+    ball.mesh.position.copy(ball.pos);
+    if (flying) { ball.mesh.rotation.x += ball.vel.z * dt * 1.5; ball.mesh.rotation.z -= ball.vel.x * dt * 1.5; }
+    // 상대 수달
+    const dx = s.o[0] - oppPos.x, dz = s.o[1] - oppPos.z, d = Math.hypot(dx, dz);
+    oppPos.x += dx * (1 - Math.exp(-10 * dt)); oppPos.z += dz * (1 - Math.exp(-10 * dt));
+    opp.root.visible = true;
+    opp.root.position.set(oppPos.x, heightAt(oppPos.x, oppPos.z), oppPos.z);
+    opp.root.rotation.y = Math.atan2(ball.pos.x - oppPos.x, ball.pos.z - oppPos.z);
+    opp.update(dt, { mode: s.st === 'over' ? 'cheer' : (d > 0.25 ? 'run' : 'idle'), speed: d > 0.25 ? 1.3 : 0, t: time });
+    // 그림자 / 착지 표시
+    shadow.visible = s.st !== 'serve';
+    shadow.position.set(ball.pos.x, groundY(ball.pos.x, ball.pos.z) + 0.04, ball.pos.z);
+    const h = Math.max(ball.pos.y - BR, 0);
+    shadow.scale.setScalar(Math.max(0.35, 1 - h * 0.12)); shadow.material.opacity = Math.max(0.1, 0.34 - h * 0.04);
+    if (R.lh && s.st === 'rally') {
+      const L = predictLanding(ball);
+      marker.visible = true; marker.position.set(L.x, groundY(L.x, L.z) + 0.05, L.z); marker.scale.setScalar(1 + 0.08 * Math.sin(time * 10));
+    } else marker.visible = false;
+    R.reach = R.lh && s.st === 'rally' && !!ppos && Math.hypot(ball.pos.x - ppos.x, ball.pos.z - ppos.z) <= REACH && ball.pos.y < 3.2 && !onOppSide(ball.pos.x);
   };
 
   return vb;

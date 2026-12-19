@@ -6,24 +6,29 @@ import { makeCup, makeSticks, makeCan } from './food.js';
 
 const EAT_KINDS = ['hold', 'noodle', 'sip', 'cola'];
 
-export function createNet({ scene, avatar, myName, getMode }) {
+export function createNet({ scene, avatar, myName, getMode, getRoom, onRoom }) {
   const remotes = new Map();   // id → { a, tx,ty,tz,tr, mode, speed, name, fur }
   const flags = { bj: 0, br: 0, bo: 0 };
+  let vball = null, fire = { lit: false, n: 0 };
+  const hitHandlers = [];
   let boat = null, ws = null, myId = null, retry = 0, sendT = 0, closed = false;
   const chip = document.getElementById('chip-online');
 
-  function setCount() { if (chip) { chip.hidden = !ws || ws.readyState !== 1; chip.querySelector('b').textContent = remotes.size + 1; } }
+  let room = null, roomCheckT = 0;
+  function setCount() { if (chip) { chip.hidden = !ws || ws.readyState !== 1; chip.querySelector('b').textContent = remotes.size + 1; chip.querySelector('i').textContent = room === 'night' ? '🌙 밤 서버' : '☀️ 낮 서버'; } }
 
   function connect() {
     if (closed) return;
-    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+    room = getRoom ? getRoom() : 'day';
+    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${room}`;
     try { ws = new WebSocket(url); } catch { return; }
     ws.onopen = () => { retry = 0; setCount(); };
     ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (m.t === 'hi') { myId = m.id; return; }
+      if (m.t === 'vh') { for (const h of hitHandlers) h(m.from); return; }
       if (m.t !== 'w') return;
-      boat = m.b || null;
+      boat = m.b || null; vball = m.v || null; if (m.f) fire = m.f;
       const seen = new Set();
       for (const p of m.p) {
         if (p.id === myId) continue;
@@ -57,6 +62,18 @@ export function createNet({ scene, avatar, myName, getMode }) {
   connect();
 
   function update(dt, time, entered) {
+    // 서버(낮/밤)가 바뀌어야 하면 옮겨 가요 (자동 모드에서는 일몰·일출 때 저절로 바뀜)
+    roomCheckT -= dt;
+    if (roomCheckT <= 0) {
+      roomCheckT = 0.5;
+      if (getRoom && ws && room && getRoom() !== room) {
+        const next = getRoom();
+        const w = ws; ws = null; w.onclose = null; w.close();
+        for (const r of remotes.values()) scene.remove(r.a.root);
+        remotes.clear(); boat = null; vball = null; fire = { lit: false, n: 0 }; myId = null; retry = 0;
+        connect(); if (onRoom) onRoom(next);
+      }
+    }
     // 내 상태 전송 (10Hz)
     sendT -= dt;
     if (entered && sendT <= 0 && ws && ws.readyState === 1) {
@@ -83,6 +100,7 @@ export function createNet({ scene, avatar, myName, getMode }) {
       const onBoat = !!(r.raw && r.raw.bj); if (r.boarded !== onBoat) { r.boarded = onBoat; r.a.setAccessory('vest', onBoat); r.a.setAccessory('helmet', onBoat); }
     }
   }
+  const send = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
   const sendBoat = (b) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'b', b })); };
-  return { update, flags, sendBoat, get boat() { return boat; }, get myId() { return myId; }, raw: (id) => remotes.get(id)?.raw || null, get online() { return !!ws && ws.readyState === 1; }, get count() { return remotes.size + 1; }, remotes };
+  return { update, flags, sendBoat, send, onHit: (h) => hitHandlers.push(h), get vball() { return vball; }, get fire() { return fire; }, get boat() { return boat; }, get myId() { return myId; }, raw: (id) => remotes.get(id)?.raw || null, get online() { return !!ws && ws.readyState === 1; }, get count() { return remotes.size + 1; }, remotes };
 }

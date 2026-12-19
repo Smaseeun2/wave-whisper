@@ -243,3 +243,16 @@ kbd { font: 700 0.75em var(--sans); padding: 1px 6px; border-radius: 5px; backgr
 .set-row input[type=checkbox]:checked { background: #2fb7c9; }
 .set-row input[type=checkbox]:checked::after { transform: translateX(20px); }
 .set-row input[type=checkbox]:focus-visible, .set-row input[type=range]:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.set-row.time { grid-template-columns: 1fr; gap: 8px; cursor: default; }
+.settings .seg { justify-content: flex-start; }
+.settings .seg span { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.25); color: #fff; padding: 7px 16px; }
+.settings .seg input:checked + span { background: #2fb7c9; border-color: #fff; color: #05303a; }
+
+/* 서버(낮/밤) 고르기 */
+.room-pick { margin: 0 0 14px; text-align: center; }
+.rp-title { margin: 0 0 8px; font-weight: 800; font-size: .95rem; }
+.room-pick .seg span { background: rgba(255, 255, 255, 0.12); border: 2px solid rgba(255, 255, 255, 0.25); color: #fff; padding: 8px 14px; display: grid; gap: 1px; min-width: 96px; text-align: center; border-radius: 16px; }
+.room-pick .seg span small { font-size: .7rem; font-weight: 600; opacity: .85; }
+.room-pick .seg input:checked + span { background: #2fb7c9; border-color: #fff; color: #05303a; }
+.rp-note { margin: 8px 0 0; }
+#chip-online i { font-style: normal; }

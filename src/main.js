@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildTerrain, buildWater, heightAt, SWIM_FREE, SWIM_TUBE, WORLD } from './terrain.js';
-import { createSky, getHour, hourIsFixed } from './sky.js';
+import { createSky, getHour, hourIsFixed, timeMode, wantedRoom, realRoom } from './sky.js';
 import { createFX } from './fx.js';
 import { createAnimal, FUR_PALETTE, view } from './animal.js';
 import { createMinigames } from './minigames.js';
@@ -158,6 +158,9 @@ async function main() {
     onStop(silent) { gb.box.hidden = true; }
   };
   const vb = createVolleyball({ scene, world, fx, sound, hooks });
+  // 친구가 연 배구에 '같이 하기'로 참여 중인지
+  const vg = { on: false, hitCd: 0 };
+  const playingVb = () => vb.active || vg.on;
   const mg = createMinigames({ scene, world, fx, sound, player, isNight: () => sky.state.isNight, toast: (m, ms) => ui.toast(m, ms) });
 
   // ── 공 다루기 ──
@@ -360,6 +363,7 @@ async function main() {
     const cands = [];
     if (mg.active && mg.freeze) return null;
     if (bb.active) return bb.cands(px, pz, night, false)[0];
+    if (vg.on) return { score: 0, label: '게임 나가기 (E)', enabled: true, run: leaveVg };
     if (vb.active) {
       cands.push({ score: 0, label: '게임 종료 (E)', enabled: true, run: () => { vb.stop(); if (vb.ball) giveBackBall(vb.ball); } });
       return cands[0];
@@ -401,7 +405,10 @@ async function main() {
     const df = Math.hypot(px - world.fire.x, pz - world.fire.z);
     if (df < 5.0) cands.push({ score: df / 5.0 * 0.8, label: world.fire.lit ? '🔥 불 끄기' : (night ? '🔥 불 피우기' : '캠프파이어는 밤에 피울 수 있어요'), enabled: world.fire.lit || night, run: toggleFire });
     // 코트
-    if (player.carry && vb.inStartZone(player.pos)) cands.push({ score: 0.1, label: night ? '배구장은 낮에만 열어요 (06–19시)' : '🏐 비치발리볼 시작', enabled: !night, run: startGame });
+    const rv = net.vball;
+    if (rv && rv.owner !== net.myId && !vb.active && vb.inStartZone(player.pos)) {
+      cands.push({ score: 0.05, label: night ? '배구장은 낮에만 열어요 (06–19시)' : (player.carry ? '🏐 공을 내려놓고(Q) 같이 하기' : '🏐 친구와 같이 하기'), enabled: !night && !player.carry, run: joinVg });
+    } else if (player.carry && vb.inStartZone(player.pos)) cands.push({ score: 0.1, label: night ? '배구장은 낮에만 열어요 (06–19시)' : '🏐 비치발리볼 시작', enabled: !night, run: startGame });
     else if (!player.carry && Math.hypot(px - world.court.cx, pz - world.court.cz) < 11) cands.push({ score: 0.9, label: '🏐 공을 들고 이 코트에 들어오세요', enabled: false, run: () => {} });
     // 내 자리
     const ds = Math.hypot(px - spotPos.x, pz - spotPos.z);
@@ -494,6 +501,44 @@ async function main() {
     fx.sparkle(new THREE.Vector3(ref.x, 0.8, ref.z), new THREE.Color(spotColor), 8);
     ui.toast(ref.kind === 'bench' ? '📸 벤치에 앉았어요 · E 로 사진을 찍어요 (움직이면 일어나요)' : ref.kind === 'pbench' || ref.kind === 'swing' ? '앉았어요 · 움직이면 일어나요' : ref.kind === 'pchair' || ref.kind === 'mat' ? '앉았어요 · 컵라면이 있으면 E 로 먹을 수 있어요 (움직이면 일어나요)' : ref.kind === 'chair' ? '편하게 쉬는 중… 움직이면 일어나요' : '일광욕 중… 움직이면 일어나요', 2600);
   }
+  function joinVg() {
+    const v = net.vball; if (!v || v.owner === net.myId || vb.active) return;
+    vg.on = true; vg.hitCd = 0; player.rest = null; player.emote = null;
+    vb.side = v.sd;
+    const h = vb.playerHalf();
+    player.pos.x = clamp(player.pos.x, h.minX, h.maxX); player.pos.z = clamp(player.pos.z, h.minZ, h.maxZ);
+    gb.box.hidden = false; gb.best.textContent = '-'; gb.rally.textContent = v.ra;
+    ui.toast('🏐 친구와 같이 해요! 노란 원으로 달려가 Space 로 받아쳐요', 3200); sound.ding();
+  }
+  function leaveVg(msg) { if (!vg.on) return; vg.on = false; gb.box.hidden = true; if (msg) ui.toast(msg, 2200); }
+  // 배구 멀티플레이: 내가 게임을 열었으면 상태를 방송, 친구가 열었으면 구경/같이 하기
+  let vpT = 0, vpOn = false, vhReg = false;
+  function netVolley(dt, time) {
+    if (!vhReg) {
+      vhReg = true;
+      net.onHit((from) => {   // 같이 하는 친구가 받아침
+        if (!vb.active || vb.state !== 'rally' || vb.lastHitter !== 'opp') return;
+        const raw = net.raw(from); if (!raw) return;
+        if (vb.hit({ x: raw.x, z: raw.z, yaw: raw.r }, 2.5)) fx.sparkle(vb.ball.pos, new THREE.Color(0xfff0a0), 6);
+      });
+    }
+    if (vb.active && net.online) {
+      vpT -= dt;
+      if (vpT <= 0) { vpT = 0.1; vpOn = true; net.send({ t: 'v', v: vb.snapshot(match.on ? [match.me, match.opp, 1] : [0, 0, 0]) }); }
+    } else if (vpOn) { vpOn = false; net.send({ t: 'v', v: null }); }
+    const v = net.vball;
+    if (!vb.active && v && v.owner !== net.myId) vb.applyRemote(v, dt, time, player.pos); else vb.clearRemote();
+    if (vg.on) {
+      vg.hitCd = Math.max(0, vg.hitCd - dt);
+      if (!v || v.owner === net.myId || vb.active) leaveVg('게임이 끝났어요');
+      else if (sky.state.isNight) leaveVg('🌙 밤이 되어 배구장이 닫았어요');
+      else {
+        gb.rally.textContent = v.ra;
+        const sc = v.sc && v.sc[2] ? `${v.sc[0]} : ${v.sc[1]} · ` : '';
+        gb.hint.textContent = sc + (v.st === 'serve' ? '친구가 서브해요' : v.st === 'over' ? '잠깐 쉬어요' : (v.lh ? (vb.remote.reach ? '지금! Space 로 받아쳐요!' : '노란 원으로 달려가세요!') : '상대가 받아치는 중…'));
+      }
+    }
+  }
   function startGame() {
     const b = player.carry; if (!b) return;
     player.rest = null; player.emote = null;
@@ -549,6 +594,7 @@ async function main() {
   fwSync();
   function toggleFire() {
     world.fire.lit = !world.fire.lit;
+    net.send({ t: 'f', lit: world.fire.lit });
     if (world.fire.lit) { sound.igniteFire(); ui.toast('🔥 캠프파이어가 타오릅니다! 가까이 가면 따뜻해요', 2800); }
     else ui.toast('불을 껐어요', 1800);
   }
@@ -922,6 +968,17 @@ async function main() {
   slider('#guitar-vol-input', 'guitar-vol', audio.setGuitarMaster);
   const toggle = (id, key, def, apply) => { const el = $(id); el.checked = store.get(key, def ? '1' : '0') === '1'; apply(el.checked); el.addEventListener('change', () => { apply(el.checked); store.set(key, el.checked ? 1 : 0); }); };
   toggle('#set-names', 'names', true, (v) => { view.names = v; $('#me').style.display = v ? '' : 'none'; });
+  { // 입장 서버 숫자
+    const showCounts = () => fetch('/api/rooms', { cache: 'no-store' }).then((r) => r.json()).then((c) => { $('#rp-auto').textContent = realRoom() === 'day' ? '지금은 낮' : '지금은 밤'; $('#rp-day').textContent = `${c.day}명`; $('#rp-night').textContent = `${c.night}명`; }).catch(() => {});
+    showCounts(); setInterval(() => { if (!$('#start').hidden) showCounts(); }, 5000);
+  }
+  { // 입장 서버 선택: 자동 / 낮 서버 / 밤 서버
+    const cur = store.get('time', 'auto'); timeMode.v = cur;
+    for (const r of document.querySelectorAll('input[name="set-time"]')) {
+      r.checked = r.value === cur;
+      r.addEventListener('change', () => { if (r.checked) { timeMode.v = r.value; store.set('time', r.value); } });
+    }
+  }
   toggle('#set-others', 'others', true, (v) => { view.others = v; });
   toggle('#set-low', 'low', false, (v) => { lowMode = v; pixelRatio = v ? 1 : Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(pixelRatio); resize(); });
   $('#btn-help').addEventListener('click', () => { enterBtn.textContent = '계속 놀기'; startEl.hidden = false; helpOpen = true; });
@@ -1045,7 +1102,7 @@ async function main() {
     // 앉아/누워 있다가 움직이면 일어남
     if (wantsMove) food.cancelCola();
     // 배구 코트·미니게임·구조·바나나보트에 입장하면 타올/의자에서 자동으로 일어남
-    if (player.rest && (vb.active || mg.active || bb.active || player.escort)) player.rest = null;
+    if (player.rest && (playingVb() || mg.active || bb.active || player.escort)) player.rest = null;
     if (wantsMove && (player.rest || player.emote)) { player.rest = null; if (player.emote && player.emoteT > 0.4) player.emote = null; }
 
     // 감정표현 / 공치기 / 넘어짐 중에는 못 움직임
@@ -1075,7 +1132,7 @@ async function main() {
 
     // 달리기 중 넘어짐 (모래/얕은 물에서만, 게임 중 제외)
     const hSpeed = Math.hypot(player.vel.x, player.vel.z);
-    if (!frozen && running && hSpeed > 4.6 && player.onGround && !player.swimming && player.depth < 0.5 && !vb.active && !player.escort) {
+    if (!frozen && running && hSpeed > 4.6 && player.onGround && !player.swimming && player.depth < 0.5 && !playingVb() && !player.escort) {
       const hazard = player.carry ? 0.16 : 0.11;
       if (Math.random() < hazard * dt) startTrip();
     }
@@ -1089,7 +1146,7 @@ async function main() {
     if (player.swimming) maxSpeed = hasTube() ? 3.4 : 2.3;
     else if (player.depth > 0.05) maxSpeed *= 1 - 0.4 * clamp(player.depth / 0.95, 0, 1);
     if (surfing()) maxSpeed = running ? 6.4 : 5.2;
-    if (vb.active) maxSpeed = 4.2;
+    if (playingVb()) maxSpeed = 4.2;
     if (player.stick) maxSpeed *= 0.6;
     if (player.boostT > 0) maxSpeed = Math.min(maxSpeed * 2.4, 13);
     const panic = player.escort === 'rescue' && rescue.phase === 'come';
@@ -1108,7 +1165,7 @@ async function main() {
       if (night) toastOnce('night', '🌙 밤에는 바다에 들어갈 수 없어요');
       else toastOnce('limit2', '더 멀리는 위험해요. 빨간 부표까지예요');
     }
-    if (vb.active) {
+    if (playingVb()) {
       const h = vb.playerHalf();
       player.pos.x = clamp(player.pos.x, h.minX, h.maxX); player.pos.z = clamp(player.pos.z, h.minZ, h.maxZ);
     } else {
@@ -1140,6 +1197,9 @@ async function main() {
           player.hitT = 0.35; if (player.onGround) player.vy = 3.4;
         } else if (serving) { avatar.holdSlot.attach(vb.ball.mesh); vb.ball.mesh.position.set(0, 0, 0); }
         else if (vb.state === 'rally' && player.onGround) { player.vy = 4.6; sound.jump(); }
+      } else if (vg.on) {
+        if (vb.remote.reach && vg.hitCd <= 0) { net.send({ t: 'vh' }); vg.hitCd = 0.4; player.hitT = 0.35; if (player.onGround) player.vy = 3.4; sound.hit(1); }
+        else if (player.onGround) { player.vy = 4.6; sound.jump(); }
       } else if (!frozen && player.onGround && !player.swimming && !player.stick) {
         player.vy = 5.4; player.rest = null; sound.jump();
         fx.sandPuff(feet(), 4, 0.6);
@@ -1181,8 +1241,8 @@ async function main() {
     }
 
     // 방향
-    if (!frozen && sp > 0.3 && !vb.active && !player.stick) player.yaw = lerpAngle(player.yaw, Math.atan2(player.vel.x, player.vel.z), 1 - Math.exp(-13 * dt));
-    else if (vb.active) player.yaw = lerpAngle(player.yaw, vb.side * Math.PI / 2, 1 - Math.exp(-7 * dt));
+    if (!frozen && sp > 0.3 && !playingVb() && !player.stick) player.yaw = lerpAngle(player.yaw, Math.atan2(player.vel.x, player.vel.z), 1 - Math.exp(-13 * dt));
+    else if (playingVb()) player.yaw = lerpAngle(player.yaw, vb.side * Math.PI / 2, 1 - Math.exp(-7 * dt));
 
     // 아바타 위치/포즈
     const ground = heightAt(player.pos.x, player.pos.z);
@@ -1302,11 +1362,12 @@ async function main() {
   // ── 메인 루프 ──
   cam.look.set(player.pos.x, 1.3, player.pos.z);
   let last = performance.now(), nightTick = 0, chipTick = 0, frames = 0, slow = 0, prevNight = null;
+  let seenFireN = 0;
   let gullTimer = 6, fireCrackle = 0, guitarOn = false;
   const camPos = camera.position;
   window.addEventListener('visibilitychange', () => { last = performance.now(); });
 
-  const net = createNet({ scene, avatar, myName, getMode: () => netMode });
+  const net = createNet({ scene, avatar, myName, getMode: () => netMode, getRoom: wantedRoom, onRoom: (r) => { if (entered) ui.toast(r === 'night' ? '🌙 밤 서버로 옮겨 왔어요' : '☀️ 낮 서버로 옮겨 왔어요', 3200); } });
 
   function loop(now) {
     requestAnimationFrame(loop);
@@ -1325,6 +1386,10 @@ async function main() {
       }
       prevNight = isNight;
     }
+    if (net.fire.n !== seenFireN) {   // 친구가 캠프파이어를 켜거나 껐어요
+      seenFireN = net.fire.n;
+      if (world.fire.lit !== net.fire.lit) { world.fire.lit = net.fire.lit; if (entered) { if (net.fire.lit) { sound.igniteFire(); ui.toast('🔥 친구가 캠프파이어를 피웠어요!', 2600); } else ui.toast('친구가 불을 껐어요', 2000); } }
+    }
     nightTick -= dt;
     if (nightTick <= 0) { nightTick = 0.25; world.setNight(night, isNight); }
 
@@ -1338,6 +1403,7 @@ async function main() {
     world.launcher.cool = Math.max(0, world.launcher.cool - dt);
     updateBalls(dt);
     vb.update(dt, time, player.pos);
+    netVolley(dt, time);
     mg.update(dt, time);
     if (mg.camYaw !== null) cam.yaw = lerpAngle(cam.yaw, mg.camYaw, 1 - Math.exp(-4 * dt));
     bb.update(dt, time);
@@ -1442,7 +1508,7 @@ async function main() {
   enterBtn.disabled = false; enterBtn.focus();
 
   window.beach = {
-    net, player, world, sky, vb, npcs, cam, avatar, scene, camera, spotPos, spotKind,
+    net, vg, player, world, sky, vb, npcs, cam, avatar, scene, camera, spotPos, spotKind,
     teleport(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) player.yaw = yaw; player.vel.set(0, 0, 0); },
     enter() { enterBtn.click(); },
     giveTube(min = 5) { tubeUntil = Date.now() + min * 60000; },

@@ -13,6 +13,7 @@ const BLOCK = new Set(['server.js', 'package.json', 'package-lock.json', 'render
 
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent((req.url || '/').split('?')[0]);
+  if (p === '/api/rooms') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ day: [...rooms.day.players.values()].filter(Boolean).length, night: [...rooms.night.players.values()].filter(Boolean).length })); return; }
   if (p === '/healthz') { res.writeHead(200); res.end('ok'); return; }
   if (p.endsWith('/')) p += 'index.html';
   const file = path.normalize(path.join(ROOT, p));
@@ -26,28 +27,47 @@ const server = http.createServer((req, res) => {
 });
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
-const players = new Map();   // id → 상태
-let nextId = 1;
-let boat = null;   // 바나나보트: 운행을 맡은 접속자(owner)가 보내는 상태 하나
+// 서버(방)는 두 개: 낮 서버 / 밤 서버. 각 방은 접속자·보트·배구·캠프파이어 상태를 따로 가져요.
+const mkRoom = () => ({ players: new Map(), nextId: 1, vball: null, boat: null, fire: { lit: false, n: 0 } });
+const rooms = { day: mkRoom(), night: mkRoom() };
+const VST = new Set(['serve', 'rally', 'over']);
 const PHASES = new Set(['lobby', 'count', 'run', 'return', 'dock']);
 const arr = (a, n, lo, hi) => (Array.isArray(a) ? a.slice(0, n).map((v) => num(v, lo, hi)) : []);
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0);
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
+  const q = new URL(req.url || '/ws', 'http://x').searchParams.get('room');
+  const R = rooms[q === 'night' ? 'night' : 'day'];
+  ws.room = R;
+  const { players } = R;
   if (players.size >= MAX_PLAYERS) { ws.close(1013, 'full'); return; }
-  const id = nextId++;
+  const id = R.nextId++;
   ws.id = id; ws.alive = true;
   players.set(id, null);
   ws.send(JSON.stringify({ t: 'hi', id }));
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', (data) => {
     let m; try { m = JSON.parse(data.toString()); } catch { return; }
+    if (m && m.t === 'v') {   // 비치발리볼 상태
+      const v = m.v;
+      if (!v) { if (R.vball && R.vball.owner === id) R.vball = null; return; }
+      if (R.vball && R.vball.owner !== id) return;
+      if (!VST.has(v.st)) return;
+      R.vball = { owner: id, st: v.st, lh: v.lh ? 1 : 0, ra: num(v.ra, 0, 9999) | 0, sd: v.sd < 0 ? -1 : 1, bi: num(v.bi, 0, 50) | 0, b: arr(v.b, 3, -500, 500), v: arr(v.v, 3, -100, 100), o: arr(v.o, 2, -500, 500), sc: arr(v.sc, 3, 0, 99) };
+      return;
+    }
+    if (m && m.t === 'vh') {   // 같이 하는 친구의 공 치기 → 게임 연 사람에게
+      if (!R.vball || R.vball.owner === id) return;
+      for (const c of wss.clients) if (c.room === R && c.id === R.vball.owner && c.readyState === 1) c.send(JSON.stringify({ t: 'vh', from: id }));
+      return;
+    }
+    if (m && m.t === 'f') { const lit = !!m.lit; if (lit !== R.fire.lit) R.fire = { lit, n: R.fire.n + 1 }; return; }
     if (m && m.t === 'b') {   // 바나나보트 상태
       const b = m.b;
-      if (!b || b.ph === 'idle') { if (boat && boat.owner === id) boat = null; return; }
-      if (boat && boat.owner !== id) return;
+      if (!b || b.ph === 'idle') { if (R.boat && R.boat.owner === id) R.boat = null; return; }
+      if (R.boat && R.boat.owner !== id) return;
       if (!PHASES.has(b.ph)) return;
-      boat = {
+      R.boat = {
         owner: id, ph: b.ph, cd: num(b.cd, 0, 10), N: num(b.N, 0, 5) | 0, cn: num(b.cn, 0, 1e6) | 0, bc: num(b.bc, 0, 1e6) | 0, st: b.st ? 1 : 0,
         B: arr(b.B, 6, -1000, 1000), M: arr(b.M, 5, -1000, 1000),
         r: (Array.isArray(b.r) ? b.r.slice(0, 5) : []).map((x) => arr(x, 4, -1, 1e6))
@@ -69,22 +89,24 @@ wss.on('connection', (ws) => {
       bj: m.bj ? 1 : 0, br: m.br ? 1 : 0, bo: m.bo ? 1 : 0
     });
   });
-  const gone = () => { players.delete(id); if (boat && boat.owner === id) boat = null; };
+  const gone = () => { players.delete(id); if (R.boat && R.boat.owner === id) R.boat = null; if (R.vball && R.vball.owner === id) R.vball = null; };
   ws.on('close', gone);
   ws.on('error', gone);
 });
 
-// 10Hz 로 모두에게 전체 상태 전송 (자기 자신 제외는 클라이언트가 id 로 처리)
+// 10Hz 로 각 방 접속자에게 그 방의 전체 상태 전송 (자기 자신 제외는 클라이언트가 id 로 처리)
 setInterval(() => {
-  const list = [...players.values()].filter(Boolean);
-  const msg = JSON.stringify({ t: 'w', p: list, b: boat });
-  for (const ws of wss.clients) if (ws.readyState === 1) ws.send(msg);
+  for (const R of Object.values(rooms)) {
+    const list = [...R.players.values()].filter(Boolean);
+    const msg = JSON.stringify({ t: 'w', p: list, b: R.boat, v: R.vball, f: R.fire });
+    for (const ws of wss.clients) if (ws.room === R && ws.readyState === 1) ws.send(msg);
+  }
 }, 100);
 
 // 끊긴 연결 정리
 setInterval(() => {
   for (const ws of wss.clients) {
-    if (!ws.alive) { players.delete(ws.id); if (boat && boat.owner === ws.id) boat = null; ws.terminate(); continue; }
+    if (!ws.alive) { const R = ws.room; R.players.delete(ws.id); if (R.boat && R.boat.owner === ws.id) R.boat = null; if (R.vball && R.vball.owner === ws.id) R.vball = null; ws.terminate(); continue; }
     ws.alive = false; ws.ping();
   }
 }, 20000);
