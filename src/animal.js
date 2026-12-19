@@ -479,7 +479,7 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
       const sh = cx.createLinearGradient(0, 0, 0, 128); sh.addColorStop(0, 'rgba(255,255,255,0.18)'); sh.addColorStop(1, 'rgba(0,0,0,0.12)'); cx.fillStyle = sh; cx.fillRect(0, 0, 256, 128);
       cx.fillStyle = '#ffd34a'; cx.fillRect(0, 0, 256, 11);
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-      const NX = 14, NY = 10, LEN = 0.72;
+      const NX = 14, NY = 10, LEN = 0.5;
       const geo = new THREE.PlaneGeometry(1, 1, NX, NY);
       const base = geo.attributes.position.array.slice();
       const uv = geo.attributes.uv.array;
@@ -491,17 +491,18 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
         for (let k = 0; k < pos.count; k++) {
           const u = uv[k * 2], v = 1 - uv[k * 2 + 1];            // u 0..1 가로, v 0 어깨 → 1 아랫단
           const w = 0.30 + 0.26 * v; let x = (u - 0.5) * 2 * w;       // 아래로 갈수록 넓어짐
-          let y = -v * LEN, z = -0.02 + 0.85 * x * x;              // 등을 감싸는 곡면 (가장자리는 앞쪽으로)
-          z -= v * v * (0.06 + sp * 0.5); y += v * v * sp * 0.12;   // 달리면 뒤로 휘날려요
-          const wave = Math.sin(t * 5.5 + v * 3.2 + x * 5) * (0.012 + sp * 0.07) * v;
-          z -= wave + Math.sin(t * 3.1 + x * 7) * 0.01 * v; x += Math.sin(t * 4 + v * 2.4) * 0.015 * v * (0.4 + sp);
+          const sm = Math.min(1, v * 2.2), sm2 = sm * sm * (3 - 2 * sm);
+          let y = -v * LEN, z = 0.02 - 0.2 * sm2 + 0.7 * x * x;     // 어깨는 몸에 닿게, 등 곡면 바깥쪽으로 띄워서 몸을 뚫지 않아요
+          z -= v * v * (0.05 + sp * 0.5); y += v * v * sp * 0.1;     // 달리면 뒤로 휘날려요 (항상 뒤쪽으로만)
+          const wave = (0.5 + 0.5 * Math.sin(t * 5.5 + v * 3.2 + x * 5)) * (0.012 + sp * 0.07) * v;
+          z -= wave; x += Math.sin(t * 4 + v * 2.4) * 0.012 * v * (0.4 + sp);
           pos.setXYZ(k, x, y, z);
         }
         pos.needsUpdate = true; geo.computeVertexNormals();
       };
       cape.userData.cloth.rest = rest; rest(0, 0);
     }
-    cape.position.set(0, 0.98, -0.2); cape.visible = false; body.add(cape); acc.cape = cape;
+    cape.position.set(0, 0.9, -0.2); cape.visible = false; body.add(cape); acc.cape = cape;
 
     const hat = new THREE.Group();
     const straw = new THREE.MeshStandardMaterial({ color: 0xe9c978, roughness: 0.95 });
