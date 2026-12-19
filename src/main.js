@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildTerrain, buildWater, heightAt, deckY, SWIM_FREE, SWIM_TUBE, WORLD } from './terrain.js';
+import { buildTerrain, buildWater, heightAt, deckY, PIER, SWIM_FREE, SWIM_TUBE, WORLD } from './terrain.js';
 import { createFishing } from './fishing.js';
 import { createSky, getHour, hourIsFixed, timeMode, wantedRoom, realRoom } from './sky.js';
 import { createFX } from './fx.js';
@@ -1217,6 +1217,11 @@ async function main() {
       // 코트 안은 게임 중에만 들어갈 수 있는 구역이 아님(자유 통행) — 단 네트는 collider
     }
     resolveCollisions(player.pos);
+    // 부두 난간: 데크 위에서는 옆·끝으로 떨어지지 않아요 (입구 쪽만 열려 있음)
+    if (player.pos.z < PIER.z1 - 3 && player.pos.z > PIER.z0 - 0.4 && player.pos.x > PIER.x0 && player.pos.x < PIER.x1) {
+      player.pos.x = clamp(player.pos.x, PIER.x0 + 0.3, PIER.x1 - 0.3); player.pos.z = Math.max(player.pos.z, PIER.z0 + 0.3);
+      if (player.pos.z <= PIER.z0 + 0.31 && player.vel.z < 0) player.vel.z = 0;
+    }
 
     // 꽃게에게 집힘 → 깜짝 점프 + 10초 번개 질주 + 빨개진 얼굴
     sandDraw.trample(player.pos.x, player.pos.z, !player.swimming && player.jumpY < 0.3);

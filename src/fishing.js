@@ -48,6 +48,7 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
     for (let z = PIER.z1 - 3; z > PIER.z0; z -= 1.5) { const y = deckY(cx, z); pier.add(box(0.06, 0.9, 0.06, dark, sx, y + 0.45, z)); }
     pier.add(box(0.06, 0.06, len - 3, dark, sx, 1.35, (PIER.z1 - 3 + PIER.z0) / 2));
   }
+  pier.add(box(PIER.x1 - PIER.x0, 0.06, 0.06, dark, cx, 1.35, PIER.z0 + 0.05));   // 끝 난간
   // 간판
   { const c = document.createElement('canvas'); c.width = 384; c.height = 120; const g = c.getContext('2d'); g.fillStyle = '#7a5532'; g.fillRect(0, 0, 384, 120); g.fillStyle = '#fff'; g.font = 'bold 52px "Malgun Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('낚시 부두', 192, 62);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
