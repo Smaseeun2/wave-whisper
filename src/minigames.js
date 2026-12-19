@@ -31,7 +31,8 @@ export function makeMelonHalf(R = 0.5) {
   return h;
 }
 
-export function createMinigames({ scene, world, fx, sound, player, isNight, toast, giveMelon }) {
+let marks_near = () => false;
+export function createMinigames({ scene, world, fx, sound, player, isNight, toast, giveMelon, onSay }) {
   const $ = (s) => document.querySelector(s);
   const el = { melon: $('#mg-melon'), hpbar: $('#mg-hpbar'), hp: $('#mg-hp'), box: $('#mg'), title: $('#mg-title'), sub: $('#mg-sub'), score: $('#mg-score'), label: $('#mg-label'), meterWrap: $('#mg-meterwrap'), zone: $('#mg-zone'), needle: $('#mg-needle'), ticks: $('#mg-ticks'), btn: $('#mg-btn'), hint: $('#mg-hint') };
   let best = {};
@@ -330,10 +331,30 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
       r.rotation.z = Math.PI / 2; r.rotation.y = -Math.atan2(z2 - z1, x2 - x1); field.add(r);
     }
     const inField = (x, z) => Math.abs(x - FX) < W / 2 && Math.abs(z - FZ) < D / 2;
-    const pitGeo = new THREE.CircleGeometry(0.5, 16), pitMat = new THREE.MeshBasicMaterial({ color: 0x8a6a3c });
-    const moundGeo = new THREE.TorusGeometry(0.52, 0.09, 6, 18), moundMat = new THREE.MeshStandardMaterial({ color: 0xd6bd86, roughness: 1 });
+    // 파진 모래: 링 대신, 가장자리가 부드럽게 번지는 어두운 구덩이 + 한쪽에 쌓인 모래 더미
+    const pitTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(70,45,20,1)'); gr.addColorStop(0.55, 'rgba(110,80,44,0.95)'); gr.addColorStop(0.82, 'rgba(160,125,78,0.55)'); gr.addColorStop(1, 'rgba(190,155,105,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    const pitGeo = new THREE.CircleGeometry(0.62, 20), pitMat = new THREE.MeshBasicMaterial({ map: pitTex, transparent: true, depthWrite: false });
+    const lumpGeo = new THREE.SphereGeometry(0.16, 8, 6), lumpMat = new THREE.MeshStandardMaterial({ color: 0xdcc490, roughness: 1 });
+    const bowlGeo = new THREE.SphereGeometry(0.4, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), bowlMat = new THREE.MeshStandardMaterial({ color: 0x7a5a30, roughness: 1, side: THREE.BackSide });
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xffc933, roughness: 0.3, metalness: 0.6, emissive: 0x6a4500, emissiveIntensity: 0.4 }), woodMat = std(0x8a5a2b);
-    const makeChest = () => { const c = new THREE.Group(); c.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, 0.3), woodMat), { }), Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.32), goldMat), { })); c.children[0].position.y = 0.13; c.children[1].position.y = 0.29; const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.46, 10, 1, false, 0, Math.PI), woodMat); lid.rotation.z = Math.PI / 2; lid.rotation.y = Math.PI / 2; lid.position.y = 0.3; c.add(lid); return c; };
+    // 상자 속 물건 (랜덤): kind 'good' 좋아하는 것 · 'bad' 싫어하는 것 · 'gem' · 'paper' · 'key'
+    const LOOT = [
+      { ico: '💎', name: '다이아 보석', kind: 'gem', w: 2, msg: '반짝반짝 다이아 보석이다!', say: '우와 반짝반짝!' },
+      { ico: '📜', name: '꽝 쪽지', kind: 'paper', w: 3, msg: '쪽지에는 "꽝"이라고 쓰여 있어요', say: '꽝이래...' },
+      { ico: '🗝️', name: '열쇠', kind: 'key', w: 2, msg: '낡은 열쇠를 찾았어요. 어디에 쓰는 걸까요?', say: '이 열쇠 뭐지?' },
+      { ico: '📜', name: '메롱 쪽지', kind: 'paper', w: 3, msg: '쪽지에는 "메롱~ 😛"이라고 쓰여 있어요', say: '메롱이라니!' },
+      { ico: '🐟', name: '싱싱한 물고기', kind: 'good', w: 3, msg: '수달이 제일 좋아하는 싱싱한 물고기!', say: '냠냠! 최고야!' },
+      { ico: '🐚', name: '조개', kind: 'good', w: 2, msg: '맛있는 조개가 나왔어요', say: '조개다! 좋아!' },
+      { ico: '🦐', name: '새우', kind: 'good', w: 2, msg: '통통한 새우가 나왔어요', say: '새우다! 맛있겠다' },
+      { ico: '🪨', name: '반질반질한 돌', kind: 'good', w: 2, msg: '수달이 좋아하는 반질반질한 돌!', say: '내가 좋아하는 돌!' },
+      { ico: '👢', name: '낡은 장화', kind: 'bad', w: 2, msg: '냄새나는 낡은 장화가 나왔어요', say: '으엑 냄새!' },
+      { ico: '🛍️', name: '비닐 쓰레기', kind: 'bad', w: 2, msg: '바다를 더럽히는 비닐 쓰레기예요', say: '이건 싫어!' },
+      { ico: '🧴', name: '샴푸 거품', kind: 'bad', w: 1, msg: '미끈미끈 샴푸 병이 나왔어요', say: '미끈미끈 싫어!' },
+      { ico: '🕷️', name: '커다란 거미', kind: 'bad', w: 1, msg: '으악, 거미가 튀어나왔어요!', say: '으악 거미!' }
+    ];
+    const pickLoot = () => { let r = Math.random() * LOOT.reduce((a, b) => a + b.w, 0); for (const l of LOOT) { r -= l.w; if (r <= 0) return l; } return LOOT[1]; };
+    const emojiSprite = (ico) => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.font = '96px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ico, 64, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); sp.scale.setScalar(0.9); sp.renderOrder = 9; return sp; };
+    const makeChest = () => { const c = new THREE.Group(); c.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, 0.3), woodMat), { }), Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.32), goldMat), { })); c.children[0].position.y = 0.13; c.children[1].position.y = 0.29; const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.46, 10, 1, false, 0, Math.PI), woodMat); const hinge = new THREE.Group(); hinge.position.set(0, 0.26, -0.15); lid.position.set(0, 0.04, 0.15); lid.rotation.z = Math.PI / 2; lid.rotation.y = Math.PI / 2; hinge.add(lid); c.add(hinge); c.children[1].visible = true; c.userData.hinge = hinge; return c; };
     let s = null; const marks = [];
     const digBtn = document.createElement('button'); digBtn.type = 'button'; digBtn.id = 'mg-dig'; digBtn.hidden = true; document.body.appendChild(digBtn);
     digBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); game.onDig(); });
@@ -346,32 +367,54 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
           const x = FX + (Math.random() - 0.5) * (W - 2.4), z = FZ + (Math.random() - 0.5) * (D - 2.4);
           if (list.every((q) => Math.hypot(q.x - x, q.z - z) > 2.6)) list.push({ x, z, found: false });
         }
-        s = { t: LIMIT, list, found: 0, beep: 0, vibT: 0 };
+        s = { t: LIMIT, list, found: 0, opened: 0, gems: 0, loot: [], beep: 0, vibT: 0 };
         this.phase = 'play';
         el.box.hidden = true; digBtn.hidden = false;   // 안내 칸 없이 파기 버튼만
         this.paintScore();
       },
-      paintScore() { const t = Math.max(0, Math.ceil(s.t)); digBtn.textContent = `파기!  ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · ${s.found}/${N}`; },
+      paintScore() { const t = Math.max(0, Math.ceil(s.t)); const near = marks.some((m) => m.chest && !m.opened && Math.hypot(m.cx - player.pos.x, m.cz - player.pos.z) < 2.0); digBtn.textContent = `${near ? '상자 열기!' : '파기!'}  ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · ${s.opened}/${N}`; },
       onDig() {
         if (this.phase !== 'play') return;
         const px = player.pos.x, pz = player.pos.z;
+        // 가까이 있는 닫힌 상자가 있으면 먼저 열어요
+        const box = marks.find((m) => m.chest && !m.opened && Math.hypot(m.cx - px, m.cz - pz) < 2.0);
+        if (box) { this.openChest(box); return; }
         if (!inField(px, pz)) { toast('울타리 안쪽 모래밭에서 파 주세요', 1600); return; }
-        if (marks.some((m) => Math.hypot(m.x - px, m.z - pz) < 0.5)) { toast('이미 판 자리예요', 1200); return; }
-        const pit = new THREE.Mesh(pitGeo, pitMat); pit.rotation.x = -Math.PI / 2; pit.position.set(px, gy(px, pz) + 0.035, pz); root.add(pit);
-        const mound = new THREE.Mesh(moundGeo, moundMat); mound.rotation.x = Math.PI / 2; mound.position.set(px, gy(px, pz) + 0.05, pz); root.add(mound);
-        marks.push({ x: px, z: pz, objs: [pit, mound] });
-        sound.hit?.(0.35); fx.sparkle(new THREE.Vector3(px, gy(px, pz) + 0.2, pz), col(0xe9d3a0), 8); vib(40);
+        if (marks.some((m) => !m.chest && Math.hypot(m.x - px, m.z - pz) < 0.5)) { toast('이미 판 자리예요', 1200); return; }
+        const g0 = gy(px, pz), ang = Math.random() * Math.PI * 2;
+        const pit = new THREE.Mesh(pitGeo, pitMat); pit.rotation.x = -Math.PI / 2; pit.rotation.z = ang; pit.position.set(px, g0 + 0.03, pz); root.add(pit);
+        const objs = [pit];
+        for (let k = 0; k < 7; k++) {   // 퍼낸 모래가 한쪽에 소복이
+          const a2 = ang + (k - 3) * 0.38, rr = 0.55 + Math.random() * 0.22, lump = new THREE.Mesh(lumpGeo, lumpMat);
+          lump.position.set(px + Math.cos(a2) * rr, g0 + 0.04, pz + Math.sin(a2) * rr); lump.scale.set(0.8 + Math.random() * 0.7, 0.45 + Math.random() * 0.3, 0.8 + Math.random() * 0.6); root.add(lump); objs.push(lump);
+        }
+        marks.push({ x: px, z: pz, objs });
+        sound.hit?.(0.35); fx.sparkle(new THREE.Vector3(px, g0 + 0.25, pz), col(0xe9d3a0), 10); vib(40);
         const tr = s.list.find((q) => !q.found && Math.hypot(q.x - px, q.z - pz) < DIG_R);
         if (tr) {
           tr.found = true; s.found++;
-          const ch = makeChest(); ch.position.set(tr.x, gy(tr.x, tr.z) + 0.03, tr.z); ch.scale.setScalar(0.01); root.add(ch); marks.push({ x: 1e9, z: 1e9, objs: [ch], chest: ch, t: 0 });
-          sound.cheer(0.5); sound.ding(); fx.sparkle(new THREE.Vector3(tr.x, gy(tr.x, tr.z) + 0.5, tr.z), col(0xffd54a), 22); fx.confetti(new THREE.Vector3(tr.x, 1.3, tr.z), 24);
-          vib([60, 40, 60, 40, 200]); toast(`보물을 찾았어요! (${s.found} / ${N})`, 1800);
-          this.paintScore();
-          if (s.found >= N) this.done();
+          const ch = makeChest(); ch.position.set(tr.x, g0 + 0.03, tr.z); ch.scale.setScalar(0.01); root.add(ch);
+          marks.push({ x: 1e9, z: 1e9, cx: tr.x, cz: tr.z, objs: [ch], chest: ch, t: 0, opened: false });
+          sound.ding(); fx.sparkle(new THREE.Vector3(tr.x, g0 + 0.5, tr.z), col(0xffd54a), 18);
+          vib([60, 40, 60, 40, 200]); toast('보물상자를 찾았어요! 가까이서 열어 보세요', 2200);
         }
+        this.paintScore();
       },
-      done() { this.phase = 'result'; const left = Math.max(0, Math.ceil(s.t)); const val = s.found * 1000 + left; digBtn.hidden = true; el.box.hidden = false; el.hpbar.hidden = true; hideMeter(); finish('treasure', val, s.found >= N ? `보물 ${N}개를 모두 찾았어요! 남은 시간 ${left}초 💎` : `보물 ${s.found} / ${N}개를 찾았어요`); },
+      openChest(m) {
+        m.opened = true; s.opened++;
+        const loot = pickLoot(); s.loot.push(loot);
+        const p = new THREE.Vector3(m.cx, gy(m.cx, m.cz) + 0.5, m.cz);
+        m.open = 0; sound.shell?.(); fx.sparkle(p, col(0xfff2b0), 14);
+        const sp = emojiSprite(loot.ico); sp.position.copy(p); root.add(sp); m.objs.push(sp); m.sp = sp; m.spT = 0;
+        if (loot.kind === 'gem') { s.gems++; fx.confetti(p, 30); sound.cheer(0.5); vib([80, 40, 80, 40, 240]); }
+        else if (loot.kind === 'good') { fx.sparkle(p, col(0xff9ecb), 14); sound.cheer(0.35); vib(80); }
+        else if (loot.kind === 'bad') { sound.fail?.(); vib([200, 60, 200]); }
+        else { sound.ding?.(); }
+        toast(`${loot.ico} ${loot.msg}`, 2800); if (onSay) onSay(loot.say);
+        this.paintScore();
+        if (s.opened >= N) setTimeout(() => { if (cur === this && this.phase === 'play') this.done(); }, 1800);
+      },
+      done() { this.phase = 'result'; const left = Math.max(0, Math.ceil(s.t)); const val = s.opened * 1000 + s.gems * 100 + left; digBtn.hidden = true; el.box.hidden = false; el.hpbar.hidden = true; hideMeter(); finish('treasure', val, s.opened >= N ? `보물상자 ${N}개를 모두 열었어요! 다이아 ${s.gems}개 💎` : `보물상자 ${s.opened}개를 열었어요 (다이아 ${s.gems}개)`); },
       cleanup() { for (const m of marks) for (const o of m.objs) o.removeFromParent(); marks.length = 0; digBtn.hidden = true; s = null; },
       tick(dt) {
         if (this.phase !== 'play' || !s) return;
@@ -387,7 +430,8 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
       }
     };
     api.debugTreasure = () => s;
-    api.treasureTick = (dt) => { for (const m of marks) if (m.chest) { m.t += dt; m.chest.scale.setScalar(Math.min(1, m.t * 3)); m.chest.position.y += Math.sin(m.t * 4) * 0.0004; } };
+    marks_near = () => marks.some((m) => m.chest && !m.opened && Math.hypot(m.cx - player.pos.x, m.cz - player.pos.z) < 2.0);
+    api.treasureTick = (dt) => { for (const m of marks) if (m.chest) { m.t += dt; m.chest.scale.setScalar(Math.min(1, m.t * 3)); if (m.opened) { m.open = Math.min(1, (m.open || 0) + dt * 3); m.chest.userData.hinge.rotation.x = -m.open * 1.9; if (m.sp) { m.spT += dt; m.sp.position.y = gy(m.cx, m.cz) + 0.5 + Math.min(1, m.spT * 1.6) * 0.9; m.sp.material.opacity = m.spT > 2.2 ? Math.max(0, 1 - (m.spT - 2.2) * 2) : 1; } } } };
     return game;
   })();
 
@@ -399,7 +443,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
     const out = [];
     const night = isNight();
     if (cur) {
-      if (cur.id === 'treasure' && cur.phase === 'play') { out.push({ score: -5, label: '모래 파기', enabled: true, always: true, run: () => cur.onDig() }); out.push({ score: 5, label: '그만두기', enabled: true, always: true, run: () => end() }); }
+      if (cur.id === 'treasure' && cur.phase === 'play') { out.push({ score: -5, label: marks_near() ? '상자 열기' : '모래 파기', enabled: true, always: true, run: () => cur.onDig() }); out.push({ score: 5, label: '그만두기', enabled: true, always: true, run: () => end() }); }
       if (cur.id === 'flag' && cur.phase !== 'result') out.push({ score: 5, label: '🏁 달리기 그만두기', enabled: true, run: () => end() });
       return out;
     }

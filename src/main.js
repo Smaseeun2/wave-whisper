@@ -176,7 +176,7 @@ async function main() {
   // 친구가 연 배구에 '같이 하기'로 참여 중인지
   const vg = { on: false, hitCd: 0 };
   const playingVb = () => vb.active || vg.on;
-  const mg = createMinigames({ scene, world, fx, sound, player, isNight: () => sky.state.isNight, toast: (m, ms) => ui.toast(m, ms), giveMelon: () => giveMelon() });
+  const mg = createMinigames({ scene, world, fx, sound, player, isNight: () => sky.state.isNight, toast: (m, ms) => ui.toast(m, ms), giveMelon: () => giveMelon(), onSay: (t) => sayOtter(t, 3) });
 
   // ── 공 다루기 ──
   function pickBall(b) {
