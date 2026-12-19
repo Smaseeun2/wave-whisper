@@ -260,6 +260,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
       const rg = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 24), new THREE.MeshBasicMaterial({ color: colors[i], transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); rg.rotation.x = -Math.PI / 2; rg.position.y = 0.06; g.add(rg);
       g.userData = { cl, rg }; root.add(g); return g;
     });
+    const LIMIT = 60;   // 처음엔 1분 안에 다 찍어야 성공
     let s = null;
     function paint() { flags.forEach((g, i) => { const on = s && i === s.idx, done = s && i < s.idx; g.userData.rg.visible = on || (!s); g.userData.rg.material.opacity = on ? 0.9 : 0.35; g.visible = true; g.userData.cl.material.opacity = 1; g.scale.setScalar(done ? 0.7 : 1); g.children[0].material.color.set(done ? 0x888888 : 0xf4f1ea); }); }
     paint();
@@ -270,9 +271,14 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
       tick(dt) {
         if (this.phase === 'count') {
           this.timer -= dt; el.score.textContent = Math.ceil(this.timer) + '';
-          if (this.timer <= 0) { this.phase = 'run'; this.freeze = false; el.score.textContent = '⏱ 0.00'; el.sub.textContent = `깃발 1 / 5 · 빨리 달려요! (Shift)`; sound.ding(); }
+          if (this.timer <= 0) { this.phase = 'run'; this.freeze = false; el.score.textContent = `⏱ 0.00 / ${LIMIT}초`; el.sub.textContent = `깃발 1 / 5 · ${LIMIT}초 안에 달려요! (Shift)`; sound.ding(); }
         } else if (this.phase === 'run') {
-          s.t += dt; el.score.textContent = '⏱ ' + s.t.toFixed(2);
+          s.t += dt; el.score.textContent = `⏱ ${s.t.toFixed(2)} / ${LIMIT}초`;
+          if (s.t >= LIMIT) {   // 시간 초과: 실패 (기록은 저장하지 않아요)
+            this.freeze = false; cur.phase = 'result'; cur.timer = 3.0; hideMeter();
+            el.title.textContent = cur.name + ' 결과'; el.sub.textContent = `시간 초과! ${LIMIT}초 안에 깃발 ${s.idx} / 5개를 찍었어요`; el.hint.textContent = '';
+            sound.fail?.(); return;
+          }
           const [fx2, fz2] = FL[s.idx];
           if (Math.hypot(player.pos.x - fx2, player.pos.z - fz2) < 1.4) {
             sound.pickup(); fx.sparkle(new THREE.Vector3(fx2, gy(fx2, fz2) + 1.5, fz2), col(colors[s.idx]), 12); s.idx++; paint();

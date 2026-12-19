@@ -301,7 +301,7 @@ async function main() {
     if (player.stick) putDownStick();
     sound.yelp(); fx.sandPuff(feet(), 10, 1);
     const u = c.userData; u.vx = Math.sign(c.position.x - player.pos.x || 1) * 2.6; u.wait = 1.4;
-    ui.toast('🦀 앗, 꽃게한테 집혔어요! 깜짝 놀라 10초 동안 엄청 빨라져요', 3600);
+    ui.toast('앗! 꽃게다!', 2400);
   }
 
   // ── 입력 ──
@@ -426,7 +426,7 @@ async function main() {
       const ds2 = Math.hypot(px - st.mesh.position.x, pz - st.mesh.position.z);
       if (ds2 < 1.8) cands.push({ score: ds2 / 1.8 * 0.55, label: player.carry ? '공을 내려놓으면 나뭇가지를 잡을 수 있어요' : '🪵 나뭇가지 줍기 · 모래에 그림 그리기', enabled: !player.carry, run: () => pickStick(st) });
     }
-    { const db = blower.near(px, pz); if (db < 2.6) cands.push({ score: db / 2.6 * 0.5, label: '바람 건으로 발 털기', enabled: !player.carry && !player.stick && !player.sparkler, run: () => blower.start(player.trips >= 2 ? 14 : 7) }); }
+    { const db = blower.near(px, pz); if (db < 2.6) cands.push({ score: db / 2.6 * 0.5, label: '바람 분사기로 발 털기', enabled: !player.carry && !player.stick && !player.sparkler, run: () => blower.start(player.trips >= 2 ? 14 : 7) }); }
     // 튜브 대여소
     const hf = world.hut.front, dh = Math.hypot(px - hf.x, pz - hf.z);
     if (dh < 4.2) cands.push({
@@ -1111,7 +1111,7 @@ async function main() {
   const bb = createBananaRide({ scene, fx, sound, player, avatar, toast: (t, ms) => ui.toast(t, ms), isNight: () => sky.state.isNight, startRescue, getNet: () => net });
   const fishing = createFishing({ scene, world, fx, sound, player, avatar, toast: (m, ms) => ui.toast(m, ms) });
   const showers = createShowers({ scene, world, fx, sound: null });
-  const blower = createBlower({ scene, world, fx, sound, avatar, player, toast: (m, ms) => ui.toast(m, ms) });
+  const blower = createBlower({ scene, world, fx, sound, avatar, player, canvas, camera, toast: (m, ms) => ui.toast(m, ms) });
   const extraSeats = createExtraSeats({ scene, world });   // 보드워크 벤치 + 흔들그네
   // 해변 가게: 돗자리 · 콜라 · 컵라면 (src/food.js)
   const food = createFood({ scene, world, fx, sound, player, avatar, toast: (t, ms) => ui.toast(t, ms), isNight: () => sky.state.isNight, showRewardedAd,
@@ -1335,7 +1335,7 @@ async function main() {
     else if (player.swimming) { mode = 'swim'; speedN = sp > 0.3 ? Math.min(sp / 2.3, 1.4) : 0; if (player.escort === 'rescue' && rescue.phase === 'come') speedN = 6; }
     else if (!player.onGround) mode = 'jump';
     else if (sp > 0.4) mode = (running || player.boostT > 0) && sp > 4 ? 'run' : 'walk';
-    avatar.root.position.set(player.pos.x, y, player.pos.z);
+    avatar.root.position.set(player.pos.x, y + (blower.active ? blower.lift : 0), player.pos.z);
     avatar.root.rotation.y = player.yaw;
     if (player.boostT > 0 && (mode === 'run' || mode === 'walk')) speedN = Math.min(speedN * 0.8, 1.6);
     avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: (!!player.carry && !vb.active) || fishing.carryPose, wash: !!player.shower, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
@@ -1390,7 +1390,6 @@ async function main() {
     if (player.rest?.spot?.kind === 'bench' && camTouchT <= 0) { let d = 0 - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-3 * dt)); cam.dist += (Math.min(cam.dist, 6.5) - cam.dist) * (1 - Math.exp(-3 * dt)); cam.autoYaw = 0; }
     else if (fishing.tickCam(dt)) { let d = player.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const k2 = 1 - Math.exp(-5 * dt); cam.yaw += d * k2; cam.dist += (3.3 - cam.dist) * k2; cam.autoYaw = 0; }
     else if (cam.autoYaw > 0) { cam.autoYaw -= dt; let d = 0 - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-3 * dt)); }
-    if (blower.active) { target.y = heightAt(player.pos.x, player.pos.z) + 0.1; let d = Math.PI + 0.3 - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const k3 = 1 - Math.exp(-5 * dt); cam.yaw += d * k3; cam.dist += (1.6 - cam.dist) * k3; cam.pitch += (0.1 - cam.pitch) * k3; cam.autoYaw = 0; }
     cam.look.lerp(target, 1 - Math.exp(-10 * dt));
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     const px = cam.look.x + Math.sin(cam.yaw) * cp * cam.dist;
@@ -1450,6 +1449,7 @@ async function main() {
     }
     camera.position.set(cx, cyy, cz);
     camera.lookAt(cam.look);
+    blower.camFP(camera);
   }
 
   // ── 메인 루프 ──
