@@ -368,7 +368,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
           const x = FX + (Math.random() - 0.5) * (W - 2.4), z = FZ + (Math.random() - 0.5) * (D - 2.4);
           if (list.every((q) => Math.hypot(q.x - x, q.z - z) > 2.6)) list.push({ x, z, found: false });
         }
-        s = { t: LIMIT, list, found: 0, opened: 0, gems: 0, loot: [], beep: 0, vibT: 0 };
+        s = { t: LIMIT, list, fat: 0, pant: 0, found: 0, opened: 0, gems: 0, loot: [], beep: 0, vibT: 0 };
         this.phase = 'play';
         el.box.hidden = true; digBtn.hidden = false;   // 안내 칸 없이 파기 버튼만
         this.paintScore();
@@ -380,6 +380,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
         // 가까이 있는 닫힌 상자가 있으면 먼저 열어요
         const box = marks.find((m) => m.chest && !m.opened && Math.hypot(m.cx - px, m.cz - pz) < 2.0);
         if (box) { if (box.real) this.openReal(box); else this.openChest(box); return; }
+        if (s.pant > 0) { if (onSay && s.pantSay <= 0) { onSay('헉헉... 잠깐 쉴게'); s.pantSay = 1.4; } return; }   // 숨이 차서 못 파요
         if (!inField(px, pz)) { toast('울타리 안쪽 모래밭에서 파 주세요', 1600); return; }
         if (marks.some((m) => !m.chest && Math.hypot(m.x - px, m.z - pz) < 0.5)) { toast('이미 판 자리예요', 1200); return; }
         const g0 = gy(px, pz), ang = Math.random() * Math.PI * 2;
@@ -390,6 +391,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
           lump.position.set(px + Math.cos(a2) * rr, g0 + 0.04, pz + Math.sin(a2) * rr); lump.scale.set(0.8 + Math.random() * 0.7, 0.45 + Math.random() * 0.3, 0.8 + Math.random() * 0.6); root.add(lump); objs.push(lump);
         }
         marks.push({ x: px, z: pz, objs });
+        s.fat += 1; if (s.fat >= 4) { s.pant = 3.2; s.fat = 0; s.pantSay = 0; vib([120, 60, 120]); if (onSay) onSay('헉헉... 힘들어!'); }   // 너무 연속으로 파면 헉헉
         sound.hit?.(0.35); fx.sparkle(new THREE.Vector3(px, g0 + 0.25, pz), col(0xe9d3a0), 10); vib(40);
         if (s.real && !s.real.found && Math.hypot(s.real.x - px, s.real.z - pz) < DIG_R) {
           s.real.found = true; const rc = makeChest(true); rc.position.set(s.real.x, g0 + 0.03, s.real.z); rc.scale.setScalar(0.01); root.add(rc);
@@ -439,7 +441,9 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
       cleanup() { for (const m of marks) for (const o of m.objs) o.removeFromParent(); marks.length = 0; digBtn.hidden = true; s = null; },
       tick(dt) {
         if (this.phase !== 'play' || !s) return;
-        s.t -= dt; this.paintScore();
+        s.t -= dt; s.fat = Math.max(0, s.fat - dt * 0.5); s.pantSay = Math.max(0, (s.pantSay || 0) - dt);
+        if (s.pant > 0) { s.pant -= dt; player.vel.multiplyScalar(0.85); if (s.pant <= 0 && onSay) onSay('휴, 다시 파자!'); }
+        this.paintScore();
         if (s.t <= 0) { this.done(); return; }
         if (s.real && !s.real.found) { s.real.cool -= dt; if (s.real.cool <= 0 && Math.hypot(s.real.x - player.pos.x, s.real.z - player.pos.z) < 0.85) { s.real.cool = 2.5; if (onTrip) onTrip(); } }
         // 가장 가까운 보물까지의 거리로 열기(0~1)를 계산 → 막대 · 소리 · 진동
