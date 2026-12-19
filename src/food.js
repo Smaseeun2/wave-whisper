@@ -347,7 +347,14 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
     if (!snack.held || snack.eatT > 0) return;
     snack.eatT = 1.6; sound.pickup?.();
   }
-  function putSnack() { snack.eatT = 0; snack.held = false; snack.mesh?.removeFromParent(); snack.bag?.removeFromParent(); if (thief.st === 'in') thief.st = 'out'; }
+  function gullMissed(why) {   // 갈매기가 오는 도중 과자가 없어졌을 때: 휙 지나쳐 아쉬운 듯 날아가요
+    if (why === 'steal' || thief.st !== 'in' || !thief.g) return;
+    const g = thief.g; thief.st = 'out'; thief.t = 0;
+    thief.dir.set(Math.sin(g.rotation.y), 0.35, Math.cos(g.rotation.y)).normalize();   // 가던 방향 그대로 머리 위를 스쳐 올라가요
+    thief.g.userData.neck.rotation.x = -0.2;
+    setTimeout(() => toast(why === 'eat' ? '🐦 갈매기가 한발 늦었어요… 과자는 이미 뱃속에!' : '🐦 갈매기가 빈손인 걸 보고 날아갔어요', 2600), why === 'eat' ? 2500 : 0); sound.gull?.();   // 먹었다는 안내가 먼저 보이도록
+  }
+  function putSnack(why) { snack.eatT = 0; snack.held = false; snack.mesh?.removeFromParent(); snack.bag?.removeFromParent(); gullMissed(why); }
   function startThief() {
     if (!thief.g) { thief.g = makeGull(); thief.g.scale.setScalar(1.7); world.group.add(thief.g); }
     const a = Math.random() * Math.PI * 2;
@@ -359,7 +366,7 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
     if (snack.held && snack.eatT > 0) {
       snack.eatT -= dt; const k = 1 - Math.max(0, snack.eatT) / 1.6;
       snack.mesh.scale.setScalar(2.2 * (1 - 0.9 * k)); if (Math.random() < dt * 5) sound.hit?.(0.12);
-      if (snack.eatT <= 0) { const st = snack.mesh; st.scale.setScalar(2.2); putSnack(); inv.shrimp = Math.max(0, inv.shrimp - 1); toast(`냠냠! 바삭바삭 새우과자 (남은 과자 ${inv.shrimp}개)`, 2400); sound.ding?.(); }
+      if (snack.eatT <= 0) { const st = snack.mesh; st.scale.setScalar(2.2); putSnack('eat'); inv.shrimp = Math.max(0, inv.shrimp - 1); toast(`냠냠! 바삭바삭 새우과자 (남은 과자 ${inv.shrimp}개)`, 2400); sound.ding?.(); }
     }
     if (snack.held && !isNight() && thief.st === 'none') { snack.wait -= dt; if (snack.wait <= 0) startThief(); }
     const g = thief.g; if (!g || thief.st === 'none') return;
@@ -372,7 +379,7 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
       g.rotation.y = Math.atan2(hv2.x, hv2.z); g.rotation.x = -Math.asin(THREE.MathUtils.clamp(hv2.y, -0.8, 0.8)) * 0.8;
       flapGull(g, time * 12, 0.7); u.neck.rotation.x = 0.25;
       if (d < 0.75 && snack.held && snack.eatT <= 0) {                                      // 낚아채기!
-        const st = snack.mesh.clone(); putSnack(); inv.shrimp = Math.max(0, inv.shrimp - 1);   // 갈매기는 복제한 과자를 물고 가요 (손의 과자는 그대로 다시 쓸 수 있게)
+        const st = snack.mesh.clone(); putSnack('steal'); inv.shrimp = Math.max(0, inv.shrimp - 1);   // 갈매기는 복제한 과자를 물고 가요 (손의 과자는 그대로 다시 쓸 수 있게)
         const bp = u.beakPos; st.position.set(bp.x, bp.y - 0.03, bp.z - 0.06); st.rotation.set(0, Math.PI / 2, 0); st.scale.setScalar(1.0); u.body.add(st); thief.stick = st;
         thief.st = 'out'; thief.t = 0; thief.dir.set(Math.sin(g.rotation.y) * 0.6, 0.8, Math.cos(g.rotation.y) * 0.6).normalize();
         toast(`🐦 갈매기가 새우과자를 낚아채 갔어요! (남은 과자 ${inv.shrimp}개)`, 2800); sound.whoosh?.(); fx.sparkle(hv.clone(), new THREE.Color(0xffffff), 8);
@@ -422,7 +429,7 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
     if (es && !eat.on && (inv.cups > 0 || inv.cur)) out.push({ score: -0.6, label: inv.cur ? '🍜 컵라면 이어서 먹기' : '🍜 컵라면 먹기', enabled: true, run: startEating });
     else if (!es && (inv.cups > 0 || inv.cur) && !player.rest) { const dtbl = Math.min(...tables.map((t) => Math.hypot(px - t.x, pz - t.z)), 99); if (dtbl < 2.6) out.push({ score: 0.55, label: '🍜 컵라면은 의자나 돗자리에 앉아서 먹어요', enabled: false, run: () => {} }); }
     // 새우과자 들기 / 내려놓기
-    if (snack.held) { out.push({ score: 0.93, label: snack.eatT > 0 ? '냠냠…' : '🦐 새우과자 먹기', enabled: snack.eatT <= 0, run: eatSnack }); out.push({ score: 0.94, label: '🦐 새우과자 내려놓기', enabled: snack.eatT <= 0, run: putSnack }); }
+    if (snack.held) { out.push({ score: 0.93, label: snack.eatT > 0 ? '냠냠…' : '🦐 새우과자 먹기', enabled: snack.eatT <= 0, run: eatSnack }); out.push({ score: 0.94, label: '🦐 새우과자 내려놓기', enabled: snack.eatT <= 0, run: () => putSnack('put') }); }
     else if (inv.shrimp > 0 && !eat.on) out.push({ score: 0.95, label: `🦐 새우과자 들기 (${inv.shrimp}개)`, enabled: !busy || !!player.rest, run: holdSnack });
     // 콜라 마시기(어디서나)
     if (inv.cola > 0 && !eat.act && !eat.on) out.push({ score: 0.97, label: '🥤 콜라 마시기', enabled: !busy || !!player.rest, run: () => { act('cola'); } });
