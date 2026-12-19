@@ -251,9 +251,10 @@ export function createFood({ scene, world, fx, sound, player, avatar, toast, isN
     const showSteam = eat.on && inv.cur && (inv.cur.noodles > 0 || inv.cur.broth > 0);
     steam.forEach((s, i) => { s.visible = showSteam && !(eat.act && eat.act.kind === 'sip'); const p = ((time * 0.6 + i / 3) % 1); s.position.set(Math.sin(time * 2 + i * 2) * 0.03, 0.5 + p * 0.28, 0.5); s.material.opacity = 0.35 * (1 - p); s.scale.setScalar(0.8 + p); });
   }
+  const placeOf = () => { const k = player.rest?.spot?.kind; return k === 'pchair' ? 1 : k === 'mat' ? 2 : 0; };   // 컵 위치: 1 식탁 위 · 2 돗자리 바닥
   const eatState = () => {
-    if (eat.act) return { kind: eat.act.kind, k: Math.min(1, eat.act.t / eat.act.dur) };
-    if (eat.on) return { kind: 'hold', k: 0 };
+    if (eat.act) return { kind: eat.act.kind, k: Math.min(1, eat.act.t / eat.act.dur), place: placeOf() };
+    if (eat.on) return { kind: 'hold', k: 0, place: placeOf() };
     return null;
   };
 

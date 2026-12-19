@@ -338,13 +338,14 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
         const s = e.kind === 'noodle' ? sn : 0;
         tg.aL = [-1.05, 0.3, 0.1]; tg.aR = [-1.0 - 0.95 * s, -0.15, -0.1];
         tg.headX = 0.12 * (1 - s) - 0.06 * s + (s > 0.7 ? Math.sin(t * 18) * 0.04 : 0);
-        if (ud.cup) { ud.cup.position.set(0, 0.36, 0.5); ud.cup.rotation.set(0, 0, 0); }
+        const pl = e.place || 0;   // 0 손 · 1 식탁 위 · 2 돗자리 바닥
+        if (ud.cup) { if (pl === 1) ud.cup.position.set(0, 0.62, 0.78); else if (pl === 2) ud.cup.position.set(0, -0.2, 0.72); else ud.cup.position.set(0, 0.36, 0.5); ud.cup.rotation.set(0, 0, 0); }
         if (ud.sticks) { ud.sticks.position.set(0.1, 0.5 + (0.86 - 0.5) * s, 0.5 + (0.32 - 0.5) * s); ud.sticks.rotation.set(0, 0, 0.1 - 0.08 * s); }   // 젓가락은 얼굴과 수평(가로)
         if (ud.strand) ud.strand.visible = e.kind === 'noodle' && s > 0.1 && k < 0.9;
       } else {
         tg.aL = [-1.15 - 0.8 * sn, 0.3, 0.1]; tg.aR = [-1.15 - 0.8 * sn, -0.3, -0.1];
         tg.headX = -0.34 * sn + (sn > 0.7 ? Math.sin(t * 20) * 0.03 : 0);
-        if (cupLike) { cupLike.position.set(0, 0.36 + (0.84 - 0.36) * sn, 0.5 + (0.43 - 0.5) * sn); cupLike.rotation.set(-1.05 * sn, 0, 0); }
+        { const pl2 = e.place || 0, by = pl2 === 1 ? 0.62 : pl2 === 2 ? -0.2 : 0.36, bz = pl2 === 1 ? 0.78 : pl2 === 2 ? 0.72 : 0.5; if (cupLike) { cupLike.position.set(0, by + (0.84 - by) * sn, bz + (0.43 - bz) * sn); cupLike.rotation.set(-1.05 * sn, 0, 0); } }
         if (ud.sticks) { ud.sticks.position.set(0.2, 0.4, 0.45); ud.sticks.rotation.set(0, 0.3, 0.3); }
         if (ud.strand) ud.strand.visible = false;
       }

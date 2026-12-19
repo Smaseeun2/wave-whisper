@@ -10,23 +10,32 @@ const tri = (x) => Math.abs((((x % 2) + 2) % 2) - 1);        // 0..1..0 삼각�
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o });
 
 // 반으로 갈라진 수박 한 쪽: 초록 껍질(아래) · 하얀 테두리 · 빨간 속살(위) · 작은 검은 씨
+export function setMelonWedges(h, n) { h.userData.wedges.forEach((g, i) => { g.visible = i < n; }); }
 export function makeMelonHalf(R = 0.5) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 64; const cg = c.getContext('2d');
   cg.fillStyle = '#3d9a45'; cg.fillRect(0, 0, 128, 64); cg.fillStyle = '#1f5f2c';
   for (let i = 0; i < 128; i += 16) { cg.beginPath(); cg.moveTo(i, 0); cg.lineTo(i + 8, 0); cg.lineTo(i + 12, 64); cg.lineTo(i + 4, 64); cg.fill(); }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const h = new THREE.Group();
-  const rind = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, side: THREE.DoubleSide }));
-  rind.rotation.x = Math.PI;                       // 둥근 쪽이 아래로
-  const rim = new THREE.Mesh(new THREE.CircleGeometry(R * 0.995, 28), new THREE.MeshStandardMaterial({ color: 0xeaf3d2, roughness: 0.6 })); rim.rotation.x = -Math.PI / 2; rim.position.y = 0.0015;
-  const flesh = new THREE.Mesh(new THREE.CircleGeometry(R * 0.88, 28), new THREE.MeshStandardMaterial({ color: 0xe8284f, roughness: 0.35 })); flesh.rotation.x = -Math.PI / 2; flesh.position.y = 0.003;
-  const mid = new THREE.Mesh(new THREE.CircleGeometry(R * 0.3, 20), new THREE.MeshStandardMaterial({ color: 0xff5f7e, roughness: 0.35 })); mid.rotation.x = -Math.PI / 2; mid.position.y = 0.0045;
-  h.add(rind, rim, flesh, mid);
-  const seedMat = new THREE.MeshStandardMaterial({ color: 0x15110f, roughness: 0.5 });
-  for (let k = 0; k < 16; k++) {
-    const a = (k / 16) * Math.PI * 2 + (k % 2) * 0.2, rr = R * (k % 2 ? 0.44 : 0.62);
-    const seed = new THREE.Mesh(new THREE.SphereGeometry(R * 0.04, 6, 4), seedMat); seed.scale.set(0.7, 0.35, 1.2);
-    seed.position.set(Math.cos(a) * rr, 0.008, Math.sin(a) * rr); seed.rotation.y = -a; h.add(seed);
+  // 5조각(피자처럼): 한 입씩 먹으면 조각이 하나씩 없어져요 (userData.wedges)
+  const NW = 5, w = Math.PI * 2 / NW;
+  const rindMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, side: THREE.DoubleSide });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xeaf3d2, roughness: 0.6 }), fleshMat = new THREE.MeshStandardMaterial({ color: 0xe8284f, roughness: 0.35 }), seedMat = new THREE.MeshStandardMaterial({ color: 0x15110f, roughness: 0.5 });
+  h.userData.wedges = [];
+  for (let i = 0; i < NW; i++) {
+    const a = i * w, g = new THREE.Group();
+    const rind = new THREE.Mesh(new THREE.SphereGeometry(R, 8, 12, a, w, 0, Math.PI / 2), rindMat); rind.rotation.x = Math.PI;   // 둥근 쪽이 아래로
+    const ts = Math.PI - a - w;
+    const rim = new THREE.Mesh(new THREE.CircleGeometry(R * 0.995, 8, ts, w), rimMat); rim.rotation.x = -Math.PI / 2; rim.position.y = 0.0015;
+    const flesh = new THREE.Mesh(new THREE.CircleGeometry(R * 0.88, 8, ts, w), fleshMat); flesh.rotation.x = -Math.PI / 2; flesh.position.y = 0.003;
+    const mid = new THREE.Mesh(new THREE.CircleGeometry(R * 0.3, 6, ts, w), new THREE.MeshStandardMaterial({ color: 0xff5f7e, roughness: 0.35 })); mid.rotation.x = -Math.PI / 2; mid.position.y = 0.0045;
+    g.add(rind, rim, flesh, mid);
+    for (let k = 0; k < 3; k++) {
+      const ph = a + w * (0.25 + k * 0.25), rr = R * (k === 1 ? 0.45 : 0.64);
+      const seed = new THREE.Mesh(new THREE.SphereGeometry(R * 0.04, 6, 4), seedMat); seed.scale.set(0.7, 0.35, 1.2);
+      seed.position.set(-Math.cos(ph) * rr, 0.008, -Math.sin(ph) * rr); seed.rotation.y = ph; g.add(seed);
+    }
+    h.add(g); h.userData.wedges.push(g);
   }
   return h;
 }

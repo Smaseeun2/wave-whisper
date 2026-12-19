@@ -4,7 +4,7 @@ import { createFishing, GRADES } from './fishing.js';
 import { createSky, getHour, hourIsFixed, timeMode, wantedRoom, realRoom } from './sky.js';
 import { createFX } from './fx.js';
 import { createAnimal, FUR_PALETTE, view } from './animal.js';
-import { createMinigames, makeMelonHalf } from './minigames.js';
+import { createMinigames, makeMelonHalf, setMelonWedges } from './minigames.js';
 import { buildWorld, createBeachBall, SPOT_COLORS } from './world.js';
 import { SHAPES, iconCanvas } from './shapes.js';
 import { createDock, createSurfboard } from './ride.js';
@@ -428,7 +428,7 @@ async function main() {
       if (h.eatT <= 0) {
         h.bites--; fx.sparkle(avatar.root.position.clone().add(new THREE.Vector3(0, 0.9, 0)), new THREE.Color(0xff4d6d), 4); sound.hit?.(0.25);
         if (h.bites <= 0) { avatar.holdSlot.remove(h.mesh); melonHeld = null; ui.toast('냠냠! 수박을 다 먹었어요', 2400); }
-        else { const k = h.bites / 5; h.mesh.scale.set(0.42 * (0.35 + 0.65 * k), 0.42, 0.42 * (0.35 + 0.65 * k)); }
+        else setMelonWedges(h.mesh, h.bites);   // 피자 조각처럼 한 조각씩 없어져요
       }
     }
   }
@@ -1778,7 +1778,7 @@ async function main() {
     teleport(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) player.yaw = yaw; player.vel.set(0, 0, 0); },
     enter() { audio.initAudio(); audio.resumeAudio(); enterNow(); },
     giveTube(min = 5) { tubeUntil = Date.now() + min * 60000; },
-    mg, rescue, lg, blower, meteor, bb, food, surfBoard, openRental, openShell, lightSparkler, doCapture, giveItem(id, m = 5) { if (id === 'tube') tubeUntil = Date.now() + m * 60000; else itemUntil[id] = Date.now() + m * 60000; syncItems(); }, get shellNext() { return shellNext; }, set shellNext(v) { shellNext = v; },
+    mg, rescue, lg, blower, meteor, bb, giveMelon, eatMelon, food, surfBoard, openRental, openShell, lightSparkler, doCapture, giveItem(id, m = 5) { if (id === 'tube') tubeUntil = Date.now() + m * 60000; else itemUntil[id] = Date.now() + m * 60000; syncItems(); }, get shellNext() { return shellNext; }, set shellNext(v) { shellNext = v; },
     pickStick(i = 3) { pickStick(world.sticks[i]); }, putDownStick, sandDraw, drawPt, crabPinch, mouse, computeDrawPoint, drawStep,
     pickNearestBall() { const b = world.balls[0]; pickBall(b); },
     interact() { runInteraction(); },

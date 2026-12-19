@@ -5,7 +5,7 @@ import { heightAt } from './terrain.js';
 import { createAnimal, view } from './animal.js';
 import { createSurfboard } from './ride.js';
 import { makeFish, GRADES } from './fishing.js';
-import { makeMelonHalf } from './minigames.js';
+import { makeMelonHalf, setMelonWedges } from './minigames.js';
 import { makeCup, makeSticks, makeCan, makeMatMesh } from './food.js';
 
 const clamp1 = (v) => Math.max(-32, Math.min(32, v));
@@ -112,7 +112,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
     if (entered && sendT <= 0 && ws && ws.readyState === 1) {
       sendT = 0.1;
       const p = avatar.root.position, st = getMode();
-      ws.send(JSON.stringify({ t: 's', n: myName, f: avatar.fur.getHex(), x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +avatar.root.rotation.y.toFixed(3), m: st.mode, s: +st.speed.toFixed(2), tb: st.tube ? 1 : 0, ac: avatar.getAccessories(), mt: st.mat || 0, bj: flags.bj, br: flags.br, bo: flags.bo, md: flags.md, sh: flags.sh, sc: flags.sc, sy: flags.sy, hd: flags.hd, hs: flags.hs, fn: flags.fn, fk: flags.fk, rs: flags.rs, e: st.eat ? [EAT_KINDS.indexOf(st.eat.kind), +(st.eat.k || 0).toFixed(2)] : 0, c: st.cup ? [st.cup[0], +st.cup[1].toFixed(2)] : 0 }));
+      ws.send(JSON.stringify({ t: 's', n: myName, f: avatar.fur.getHex(), x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +avatar.root.rotation.y.toFixed(3), m: st.mode, s: +st.speed.toFixed(2), tb: st.tube ? 1 : 0, ac: avatar.getAccessories(), mt: st.mat || 0, bj: flags.bj, br: flags.br, bo: flags.bo, md: flags.md, sh: flags.sh, sc: flags.sc, sy: flags.sy, hd: flags.hd, hs: flags.hs, fn: flags.fn, fk: flags.fk, rs: flags.rs, e: st.eat ? [EAT_KINDS.indexOf(st.eat.kind), +(st.eat.k || 0).toFixed(2), st.eat.place || 0] : 0, c: st.cup ? [st.cup[0], +st.cup[1].toFixed(2)] : 0 }));
     }
     // 다른 접속자 부드럽게 따라가기
     const k = 1 - Math.exp(-dt * 12);
@@ -127,7 +127,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
       r.a.root.rotation.y = r.cr;
       const known = ['idle', 'walk', 'run', 'jump', 'swim', 'sit', 'lie', 'cheer', 'wave', 'hit', 'fall', 'getup', 'surf'];
       const ud = r.a.eatSlot.userData;
-      const eat = r.eat ? { kind: EAT_KINDS[r.eat[0]] || 'hold', k: r.eat[1] } : null;
+      const eat = r.eat ? { kind: EAT_KINDS[r.eat[0]] || 'hold', k: r.eat[1], place: r.eat[2] || 0 } : null;
       ud.cup.visible = !!eat && eat.kind !== 'cola'; ud.sticks.visible = ud.cup.visible; ud.can.visible = !!eat && eat.kind === 'cola';
       if (r.cup && ud.cup.visible) ud.cup.userData.setLevel(r.cup[0], r.cup[1]);
       r.a.update(dt, { mode: known.includes(r.mode) ? r.mode : 'idle', speed: r.speed, t: time, eat, wash: !!r.raw?.sh, shellTap: !!r.raw?.sc, sparkler: r.raw?.hd === 5, board: r.raw?.hd === 1, carry: [3, 6, 7, 8, 9].includes(r.raw?.hd || 0) });
@@ -166,7 +166,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
     want(4, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.9, 6), new THREE.MeshStandardMaterial({ color: 0x8a6a3a })); m.rotation.x = Math.PI / 2.4; m.position.set(0.2, -0.1, 0.3); return m; }, r.a.root);
     want(5, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe6a0 })); m.position.set(0.3, 0.75, 0.55); return m; }, r.a.root);
     const mel = want(6, () => { const m = makeMelonHalf(0.5); m.scale.setScalar(0.42); m.position.set(0, 0.04, 0.02); return m; }, slot);
-    if (mel) { const k = Math.max(1, hs) / 5; mel.scale.set(0.42 * (0.35 + 0.65 * k), 0.42, 0.42 * (0.35 + 0.65 * k)); }
+    if (mel) setMelonWedges(mel, Math.max(1, hs));
     // 낚시: 낚싯대 + 찌 + 낚싯줄
     const fishing = hd === 7 || hd === 8;
     if (fishing && !P.rod) {

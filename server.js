@@ -99,7 +99,7 @@ wss.on('connection', (ws, req) => {
       m: String(m.m ?? 'idle').slice(0, 10),
       s: num(m.s, 0, 10),
       tb: m.tb ? 1 : 0,
-      e: Array.isArray(m.e) ? [num(m.e[0], 0, 3) | 0, num(m.e[1], 0, 1)] : 0,
+      e: Array.isArray(m.e) ? [num(m.e[0], 0, 3) | 0, num(m.e[1], 0, 1), num(m.e[2], 0, 2) | 0] : 0,
       c: Array.isArray(m.c) ? [num(m.c[0], 0, 6) | 0, num(m.c[1], 0, 1)] : 0,
       bj: m.bj ? 1 : 0, br: m.br ? 1 : 0, bo: m.bo ? 1 : 0,
       md: m.md ? 1 : 0, sc: m.sc ? 1 : 0, hd: num(m.hd, 0, 12) | 0, hs: num(m.hs, -200, 200) | 0, fn: typeof m.fn === 'string' ? m.fn.slice(0, 8) : '', fk: num(m.fk, 0, 6) | 0, sy: typeof m.sy === 'string' ? m.sy.slice(0, 24) : '', rs: num(m.rs, 0, 2) | 0, sh: num(m.sh, 0, 3) | 0,
