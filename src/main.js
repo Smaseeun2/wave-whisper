@@ -432,7 +432,7 @@ async function main() {
     cands.push(...fishing.cands(px, pz, night, !!(player.carry || player.stick || player.sparkler)));
     // 샤워실 (한 칸에 한 명)
     { const n = showers.nearest(px, pz); if (n) { const busy = showerBusy().has(n.s.i); const hands = player.carry || player.stick || player.sparkler;
-        cands.push({ score: n.d / 3.2 * 0.5, label: busy ? '샤워실 사용 중' : (hands ? '손을 비우고 들어가세요' : (player.trips >= 5 ? '샤워하기 (흙 씻기)' : '샤워하기')), enabled: !busy && !hands, run: () => enterShower(n.s) }); } }
+        cands.push({ score: n.d / 3.2 * 0.5, label: busy ? '샤워실 사용 중' : (hands ? '손을 비우고 들어가세요' : (player.trips >= 2 ? '샤워하기 (흙 씻기)' : '샤워하기')), enabled: !busy && !hands, run: () => enterShower(n.s) }); } }
     // 모닥불
     const df = Math.hypot(px - world.fire.x, pz - world.fire.z);
     if (df < 5.0) cands.push({ score: df / 5.0 * 0.8, label: world.fire.lit ? '🔥 불 끄기' : (night ? '🔥 불 피우기' : '캠프파이어는 밤에 피울 수 있어요'), enabled: world.fire.lit || night, run: toggleFire });
@@ -1331,7 +1331,7 @@ async function main() {
     if (vb.active && vb.state === 'serve' && player.carry) { /* 손에 그대로 */ }
   }
 
-  // ── 샤워: 넘어지기를 5번 하면 흙투성이, 샤워실에서 5초 씻으면 깨끗해져요 ──
+  // ── 샤워: 넘어지기를 2번 하면 흙투성이, 샤워실에서 5초 씻으면 깨끗해져요 ──
   player.trips = 0;
   const showerBusy = () => { const s = new Set(); for (const r of net.remotes.values()) if (r.raw && r.raw.sh) s.add(r.raw.sh - 1); if (player.shower) s.add(player.shower.i); return s; };
   function enterShower(st) {
@@ -1346,7 +1346,7 @@ async function main() {
     const st = showers.stalls[sh.i], p = showers.inside(st);
     player.pos.set(p.x, 0, p.z); player.vel.set(0, 0, 0); player.yaw = Math.PI;
     cam.yaw = lerpAngle(cam.yaw, Math.PI + 0.25, 1 - Math.exp(-4 * dt)); cam.dist += (5.2 - cam.dist) * (1 - Math.exp(-3 * dt));
-    if (player.trips >= 5) avatar.setMud(Math.max(0, 1 - sh.t / 5));
+    if (player.trips >= 2) avatar.setMud(Math.max(0, 1 - sh.t / 5));
     if (sh.t >= 5) {
       player.shower = null; player.trips = 0; avatar.setMud(0);
       const f = showers.front(st); player.pos.set(f.x, 0, f.z); player.yaw = Math.PI;
@@ -1355,8 +1355,8 @@ async function main() {
   }
   function startTrip() {
     player.trips++;
-    if (player.trips === 5) ui.toast('흙투성이가 됐어요. 샤워실에서 씻어요', 3200);
-    if (!player.shower) avatar.setMud(player.trips >= 5 ? 1 : player.trips * 0.08);
+    if (player.trips === 2) ui.toast('흙투성이가 됐어요. 샤워실에서 씻어요', 3200);
+    if (!player.shower) avatar.setMud(player.trips >= 2 ? 1 : player.trips * 0.3);
     player.tripT = 0;
     player.vel.set(Math.sin(player.yaw) * 4.2, 0, Math.cos(player.yaw) * 4.2);
     sound.trip();
@@ -1474,7 +1474,7 @@ async function main() {
 
     fishing.update(dt, time);
     showerStep(dt); showers.update(dt, time, showerBusy());
-    net.flags.rs = player.escort === 'rescue' ? (rescue.phase === 'carry' ? 2 : 1) : 0; net.flags.sh = player.shower ? player.shower.i + 1 : 0; net.flags.md = player.trips >= 5 ? 1 : 0;
+    net.flags.rs = player.escort === 'rescue' ? (rescue.phase === 'carry' ? 2 : 1) : 0; net.flags.sh = player.shower ? player.shower.i + 1 : 0; net.flags.md = player.trips >= 2 ? 1 : 0;
     if (entered) stepPlayer(dt, time);
     else { avatar.root.position.set(player.pos.x, heightAt(player.pos.x, player.pos.z), player.pos.z); avatar.root.rotation.y = player.yaw; avatar.update(dt, { mode: 'idle', speed: 0, t: time }); }
 
