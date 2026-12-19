@@ -138,8 +138,8 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
   { const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.21, 0.4, 16, 1, true), std(0x3a86d8, { side: THREE.DoubleSide })); bm.position.y = 0.2; bucket.add(bm);
     const bot = new THREE.Mesh(new THREE.CircleGeometry(0.21, 16), std(0x2a64a8)); bot.rotation.x = -Math.PI / 2; bot.position.y = 0.02; bucket.add(bot);
     const hd = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.012, 6, 20, Math.PI), std(0xdddddd)); hd.position.y = 0.4; bucket.add(hd); }
-  bucket.position.set(BUCKET.x, deckY(BUCKET.x, BUCKET.z) + 0.03, BUCKET.z); pier.add(bucket);
-  const inBucket = new THREE.Group(); inBucket.position.copy(bucket.position); pier.add(inBucket);
+  bucket.position.set(BUCKET.x, deckY(BUCKET.x, BUCKET.z) + 0.03, BUCKET.z);
+  const inBucket = new THREE.Group();
   const stored = [];   // {g, name}
   function renderBucket() {
     inBucket.clear();
@@ -241,22 +241,16 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
     stopFishing(true);
     S.camT = 3.2; player.vy = 6.2; player.onGround = false; player.rest = null;   // 폴짝! 그리고 얼굴이 화면 쪽으로
     S.fishMesh = makeFish(S.fish.name, k, 1); S.fishMesh.rotation.set(0, 0, 0); S.fishMesh.position.set(0, 0.02, 0.16);   // 가로로 들기 (머리가 옆)
-    avatar.holdSlot.add(S.fishMesh);
+    S.fishMesh.userData.s0 = S.fishMesh.scale.x; S.eatT = 2.8; avatar.holdSlot.add(S.fishMesh);
     sound.ding?.(); fx.splash(new THREE.Vector3(player.pos.x, 0.1, player.pos.z - 4.2), 14, 1.2);
     if (k >= 4) { sound.cheer?.(0.7); fx.confetti(new THREE.Vector3(player.pos.x, 1.8, player.pos.z), k === 4 ? 24 : 60); }
-    toast(`${G.g}등급 ${S.fish.name}!`, 3200);
+    toast(`${G.g}등급 ${S.fish.name}!`, 2000);
   }
-  function toBucket(auto) {
+  // 잡은 물고기는 바로 먹어요 (냠냠)
+  function finishEat() {
     if (!S.fish) return;
-    stored.push(S.fish);
-    S.fishMesh?.removeFromParent(); S.fishMesh = null;
-    const f = S.fish; S.fish = null; renderBucket(); sound.pickup?.();
-    toast(auto ? `부두를 벗어나서 ${f.g}등급 ${f.name}을 양동이에 넣었어요` : `${f.g}등급 ${f.name}을 양동이에 넣었어요`, 2400);
-  }
-  function summary() {
-    if (!stored.length) return '양동이가 비었어요';
-    const c = {}; for (const f of stored) c[f.g] = (c[f.g] || 0) + 1;
-    return '양동이: ' + GRADES.filter((x) => c[x.g]).map((x) => `${x.g} ${c[x.g]}`).join(' · ');
+    const f = S.fish; S.fishMesh?.removeFromParent(); S.fishMesh = null; S.fish = null; S.eatT = 0;
+    sound.pickup?.(); { const c = f.name.charCodeAt(f.name.length - 1) - 0xac00, jong = c >= 0 && c % 28 !== 0; toast(`냠냠! ${f.g}등급 ${f.name}${jong ? '을' : '를'} 먹었어요`, 2600); }
   }
 
   api.cands = (px, pz, night, busyHands) => {
@@ -265,19 +259,19 @@ export function createFishing({ scene, world, fx, sound, player, avatar, toast }
     if (S.st === 'wait') return [{ score: -1, label: '기다리는 중... (그만하기)', enabled: true, run: () => stopFishing(false) }];
     if (deckY(px, pz) === null) return [];
     const out = [];
-    const nb = Math.hypot(px - BUCKET.x, pz - BUCKET.z) < 2.6;
-    if (S.fish) out.push({ score: nb ? 0 : 0.3, label: nb ? '양동이에 넣기' : '물고기를 양동이로 가져가세요', enabled: nb, run: () => toBucket(false) });
-    else {
-      out.push({ score: 0.2, label: pz > -3 ? '부두 끝쪽에서 낚시할 수 있어요' : '낚시하기', enabled: pz <= -3 && !busyHands, run: startFishing });
-      if (nb) out.push({ score: 0.1, label: '양동이 보기', enabled: true, run: () => toast(summary(), 3200) });
-    }
+    if (S.fish) return [];   // 먹는 중
+    out.push({ score: 0.2, label: pz > -3 ? '부두 끝쪽에서 낚시할 수 있어요' : '낚시하기', enabled: pz <= -3 && !busyHands, run: startFishing });
     return out;
   };
   api.stop = () => stopFishing(true);
 
   api.update = (dt, time) => {
-    // 부두를 벗어나면 물고기는 양동이로 (부두 안에서만 들 수 있어요)
-    if (S.fish && !onDeck()) toBucket(true);
+    // 잡은 물고기를 한 입씩 먹다가 다 먹으면 사라져요
+    if (S.fish) {
+      S.eatT = (S.eatT ?? 2.8) - dt;
+      if (!onDeck() || S.eatT <= 0) finishEat();
+      else if (S.fishMesh) { const k = Math.max(0.08, S.eatT / 2.8), bite = 1 + Math.sin(time * 14) * 0.04; S.fishMesh.scale.setScalar(S.fishMesh.userData.s0 * (0.25 + 0.75 * k) * bite); S.fishMesh.position.y = 0.02 + (1 - k) * 0.12; }
+    }
     if (S.st === 'off') return;
     if (!onDeck() || player.swimming || player.tripT >= 0 || player.escort) { stopFishing(true); return; }
     player.yaw = Math.PI;
