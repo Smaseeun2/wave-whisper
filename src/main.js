@@ -354,13 +354,19 @@ async function main() {
     const end = (e) => { if (e.pointerId !== jid) return; jid = null; stick.x = stick.y = 0; knob.style.transform = ''; joy.classList.remove('active'); };
     joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
   }
-  $('#btn-fp').addEventListener('click', () => toggleFP());
-  $('#btn-sit').addEventListener('click', () => { if (entered && !adOpen) toggleSit(); });
-  $('#btn-lie').addEventListener('click', () => { if (entered && !adOpen) toggleLie(); });
-  $('#btn-wave').addEventListener('click', () => { if (entered && !adOpen) doEmote('wave'); });
-  $('#btn-jump').addEventListener('click', () => { if (entered && !adOpen) act.jump = true; });
-  $('#btn-cheer').addEventListener('click', () => { if (entered && !adOpen) doEmote('cheer'); });
-  $('#btn-run').addEventListener('click', (e) => { player.runToggle = !player.runToggle; e.currentTarget.classList.toggle('on', player.runToggle); });
+  // 버튼은 pointerdown 으로 바로 반응해요 (조이스틱을 잡은 채 다른 손가락으로 눌러도 되도록; click 은 멀티터치 때 안 올 수 있어요)
+  const tap = (id, fn) => {
+    const el = $(id);
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); fn(e); });
+    el.addEventListener('click', (e) => { if (e.detail === 0) fn(e); });   // 키보드(Enter/Space)로 눌렀을 때
+  };
+  tap('#btn-fp', () => toggleFP());
+  tap('#btn-sit', () => { if (entered && !adOpen) toggleSit(); });
+  tap('#btn-lie', () => { if (entered && !adOpen) toggleLie(); });
+  tap('#btn-wave', () => { if (entered && !adOpen) doEmote('wave'); });
+  tap('#btn-jump', () => { if (entered && !adOpen) act.jump = true; });
+  tap('#btn-cheer', () => { if (entered && !adOpen) doEmote('cheer'); });
+  tap('#btn-run', (e) => { player.runToggle = !player.runToggle; $('#btn-run').classList.toggle('on', player.runToggle); });
 
   // 카메라 드래그/휠/핀치
   const ptrs = new Map(); let pinch = 0;
