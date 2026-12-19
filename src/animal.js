@@ -356,7 +356,8 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
       tg.bodyZ = w * 0.05; tg.headY = Math.sin(t * 4) * 0.25; tg.headX = 0.15;
     }
     if (st.board && (mode === 'walk' || mode === 'run' || mode === 'idle' || mode === 'jump')) {   // 서핑보드를 몸과 팔 사이에 끼고, 팔은 벌려요
-      tg.aL = [-0.12, 0, -0.78]; tg.aR = [-0.12, 0, 0.78];
+      tg.aR = [-0.45, -0.1, 0.32];   // 보드를 낀 오른팔은 팔꿈치를 살짝 굽혀 보드를 받치고, 왼팔은 걸음에 맞춰 자연스럽게 흔들려요
+      if (mode === 'idle') tg.aL = [0.04, 0, -0.12];
     }
     if (st.sparkler && mode !== 'sit' && mode !== 'swim' && mode !== 'fall') {
       tg.aR = [-2.1 + Math.sin(t * 6) * 0.12, 0.3, -0.25];
