@@ -350,6 +350,10 @@ export function createAnimal({ fur = 0x8a6a4a, belly = 0xf2e2c6, shadow = true, 
     if (st.carry && (mode === 'walk' || mode === 'run' || mode === 'idle' || mode === 'jump')) {
       tg.aL = [-1.15, 0.45, 0.05]; tg.aR = [-1.15, -0.45, -0.05];
     }
+    if (st.shellTap && mode === 'lie') {   // 배 위에 조개를 올리고 돌로 톡톡: 한 손은 조개를 받치고 한 손은 돌을 내려쳐요
+      const sw = Math.abs(Math.sin(t * 2.6 * Math.PI * 0.5 * 2));
+      tg.aL = [-1.2, 0.35, 0.25]; tg.aR = [-1.35 - sw * 0.55, -0.35, -0.25];
+    }
     if (st.wash && mode !== 'swim') {   // 샤워: 두 손으로 몸을 번갈아 쓱쓱 닦기
       const w = Math.sin(t * 9), w2 = Math.sin(t * 9 + 1.6);
       tg.aL = [-1.45 + w * 0.3, 0.45, 0.2 + w2 * 0.2]; tg.aR = [-1.45 - w * 0.3, -0.45, -0.2 - w2 * 0.2];   // 팔을 앞으로 뻗어 가슴 앞에서 비벼요

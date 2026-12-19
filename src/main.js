@@ -421,8 +421,8 @@ async function main() {
       if (sh.gone || sh.mesh.userData.opened) continue;
       const dsh = Math.hypot(px - sh.x, pz - sh.z);
       if (dsh < 1.7) {
-        const wait = shellNext - Date.now();
-        cands.push({ score: dsh / 1.7 * 0.5, label: wait > 0 ? `🐚 조개가 꼭 닫혀 있어요 (${Math.ceil(wait / 60000)}분 뒤에 열 수 있어요)` : '🐚 조개 열어 보기', enabled: wait <= 0 && !player.stick && !player.sparkler, run: () => openShell(sh) });
+        const wait = 0;
+        cands.push({ score: dsh / 1.7 * 0.5, label: '돌로 조개 깨 먹기', enabled: wait <= 0 && !player.stick && !player.sparkler, run: () => openShell(sh) });
       }
     }
     // 스파클러 상자
@@ -741,17 +741,30 @@ async function main() {
   const fortuneEl = $('#fortune');
   function closeFortune() { fortuneEl.hidden = true; adOpen = false; }
   fortuneEl.querySelector('.fortune-close').addEventListener('click', closeFortune);
+  // 조개: 수달처럼 배 위에 올려놓고 돌로 톡톡 깨서 속살을 먹어요 (가끔 진주가 나와요)
   function openShell(s) {
-    s.mesh.userData.opened = true; s.t = 0;
-    shellNext = Date.now() + 60 * 60 * 1000;
-    try { localStorage.setItem(SHELL_KEY, String(shellNext)); } catch { /* 무시 */ }
-    sound.shell(); fx.sparkle(new THREE.Vector3(s.x, heightAt(s.x, s.z) + 0.3, s.z), new THREE.Color(0xfff2b0), 14);
-    keys.clear(); stick.x = stick.y = 0;
-    setTimeout(() => {
-      $('#fortune-text').textContent = pick(FORTUNES);
-      $('#fortune-next').textContent = '다음 조개는 1시간 뒤에 열 수 있어요';
-      fortuneEl.hidden = false; adOpen = true; fortuneEl.querySelector('button').focus();
-    }, 700);
+    s.gone = true; s.mesh.visible = false;
+    player.rest = null; player.emote = null; keys.clear(); stick.x = stick.y = 0;
+    const held = s.mesh.clone(true); held.visible = true; held.scale.setScalar(0.9); held.position.set(0, 0.1, 0.02); held.rotation.set(0, 0, 0);
+    const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08, 0), new THREE.MeshStandardMaterial({ color: 0x8a8d94, roughness: 0.9 }));
+    avatar.holdSlot.add(held, stone);
+    player.shellAct = { t: 0, n: 0, held, stone, cracked: false };
+    sound.pickup?.(); ui.toast('조개를 배 위에 올리고 돌로 톡톡!', 2200);
+  }
+  function shellActStep(dt, time) {
+    const a = player.shellAct; if (!a) return;
+    a.t += dt;
+    player.vel.set(0, 0, 0);
+    const ph = a.t * 2.6, hitNow = Math.floor(ph);
+    const k = ph % 1;   // 돌을 들어 올렸다가 내려찍기
+    a.stone.position.set(0.02, 0.1 + (a.cracked ? 0.12 : Math.pow(Math.sin(Math.min(1, k) * Math.PI), 1.2) * 0.2), 0.02);
+    if (!a.cracked && hitNow > a.n && a.n < 5) { a.n++; sound.hit?.(0.45); a.held.scale.setScalar(0.9 + (a.n % 2) * 0.06); fx.sparkle(avatar.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)), new THREE.Color(0xffffff), 2); }
+    if (!a.cracked && a.n >= 5) { a.cracked = true; sound.shell?.(); fx.sparkle(avatar.root.position.clone().add(new THREE.Vector3(0, 0.7, 0)), new THREE.Color(0xfff2b0), 14); a.held.scale.set(1, 0.7, 1); }
+    if (a.t > 3.6) {
+      avatar.holdSlot.remove(a.held, a.stone); player.shellAct = null;
+      if (Math.random() < 0.12) { ui.toast('냠냠! 어? 진주가 나왔어요!', 3000); fx.confetti(new THREE.Vector3(player.pos.x, 1.6, player.pos.z), 24); sound.cheer?.(0.4); }
+      else ui.toast(pick(['냠냠! 조개가 쫄깃해요', '냠냠! 바다 맛이 나요', '냠냠! 오늘의 간식 성공']), 2400);
+    }
   }
   let shellGlint = 0;
   function updateShells(dt) {
@@ -1186,7 +1199,7 @@ async function main() {
     if (wantsMove && (player.rest || player.emote)) { player.rest = null; if (player.emote && player.emoteT > 0.4) player.emote = null; }
 
     // 감정표현 / 공치기 / 넘어짐 중에는 못 움직임
-    const frozen = !!player.shower || blower.active || fishing.active || player.tripT >= 0 || !!player.rest || (player.emote && player.emoteT > 0) || adOpen || (vb.active && vb.state === 'over') || mg.freeze;
+    const frozen = !!player.shower || !!player.shellAct || blower.active || fishing.active || player.tripT >= 0 || !!player.rest || (player.emote && player.emoteT > 0) || adOpen || (vb.active && vb.state === 'over') || mg.freeze;
     if (player.emote) { player.emoteT -= dt; if (player.emoteT <= 0) player.emote = null; }
     if (player.hitT > 0) player.hitT -= dt;
 
@@ -1367,6 +1380,7 @@ async function main() {
       }
     }
     else if (player.escort === 'rescue' && rescue.phase === 'carry') { mode = 'lie'; y = 0.1; }
+    else if (player.shellAct) mode = 'lie';
     else if (player.emote) mode = player.emote;
     else if (player.hitT > 0) mode = 'hit';
     else if (surfing()) { mode = 'surf'; speedN = Math.min(sp / 5, 1.3); y = 0.07 + Math.sin(time * 1.6 + player.pos.x * 0.3) * 0.04 + player.jumpY; }
@@ -1376,7 +1390,7 @@ async function main() {
     avatar.root.position.set(player.pos.x, y + (blower.active ? blower.lift : 0), player.pos.z);
     avatar.root.rotation.y = player.yaw + (player.trick && player.trick.k === 2 ? Math.min(1, player.trick.t / 0.8) * Math.PI * 2 : 0);
     if (player.boostT > 0 && (mode === 'run' || mode === 'walk')) speedN = Math.min(speedN * 0.8, 1.6);
-    avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: (!!player.carry && !vb.active) || fishing.carryPose, wash: !!player.shower, board: surfBoard.visible && surfBoard.parent === avatar.root, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
+    avatar.update(dt, { mode, speed: speedN, t: time, sparkler: !!player.sparkler, sway: mode === 'sit' ? swayNow() : 0, carry: (!!player.carry && !vb.active) || fishing.carryPose, wash: !!player.shower, shellTap: !!player.shellAct && !player.shellAct.cracked, board: surfBoard.visible && surfBoard.parent === avatar.root, hit: 1 - Math.max(player.hitT, 0) / 0.35, vy: player.vy, eat: food.colaActive ? food.eatState() : null });
     avatar.setTube(hasTube());
     // 게임 중 공을 든 채 대기(서브 전)
     if (vb.active && vb.state === 'serve' && player.carry) { /* 손에 그대로 */ }
@@ -1579,7 +1593,7 @@ async function main() {
     }
     if (bb.active) cam.pitch = Math.max(cam.pitch, 0.45);   // 폰에서 시야가 점점 내려가 친구들이 안 보이는 문제 방지
     wasBB = bb.active;
-    updateSurfBoard(dt, time);
+    updateSurfBoard(dt, time); shellActStep(dt, time);
     for (const s of [...world.photo.seats, ...(world.extraSeats ? world.extraSeats() : [])]) s.player = player.rest?.spot === s;
     world.photo.arrange(dt);
     updatePhoto(dt);
