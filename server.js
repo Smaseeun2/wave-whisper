@@ -7,13 +7,15 @@ import { WebSocketServer } from 'ws';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 8081;
-const MAX_PLAYERS = 40;
+const CAP = 30;            // 한 채널(같은 서버 인스턴스)에 최대 30명 — 차면 같은 낮/밤 서버의 다음 채널이 자동으로 열려요
+const MAX_TOTAL = 1500;     // 서버 전체 동시 접속 상한
+const AOI_IN = 80, AOI_OUT = 105, MAX_SEND = 24;   // 가까운 사람(80m 안)만, 최대 24명까지 전송 (떠날 땐 105m 까지 유지)
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
 const BLOCK = new Set(['server.js', 'package.json', 'package-lock.json', 'render.yaml', 'README.md']);
 
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent((req.url || '/').split('?')[0]);
-  if (p === '/api/rooms') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ day: [...rooms.day.players.values()].filter(Boolean).length, night: [...rooms.night.players.values()].filter(Boolean).length })); return; }
+  if (p === '/api/rooms') { const cnt = (k) => channels[k].reduce((a, R) => a + R.players.size, 0); res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ day: cnt('day'), night: cnt('night'), channels: { day: channels.day.length, night: channels.night.length } })); return; }
   if (p === '/healthz') { res.writeHead(200); res.end('ok'); return; }
   if (p.endsWith('/')) p += 'index.html';
   const file = path.normalize(path.join(ROOT, p));
@@ -28,8 +30,17 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
 // 서버(방)는 두 개: 낮 서버 / 밤 서버. 각 방은 접속자·보트·배구·캠프파이어 상태를 따로 가져요.
-const mkRoom = () => ({ players: new Map(), nextId: 1, vball: null, boat: null, fire: { lit: false, n: 0 } });
-const rooms = { day: mkRoom(), night: mkRoom() };
+let totalConn = 0;
+const mkRoom = (kind, idx) => ({ kind, idx, players: new Map(), clients: new Set(), nextId: 1, vball: null, boat: null, fire: { lit: false, n: 0 } });
+const channels = { day: [mkRoom('day', 0)], night: [mkRoom('night', 0)] };
+const allRooms = () => [...channels.day, ...channels.night];
+const pickRoom = (kind) => {   // 가장 앞 채널부터 채워요
+  for (const R of channels[kind]) if (R.players.size < CAP) return R;
+  if (totalConn >= MAX_TOTAL) return null;
+  const R = mkRoom(kind, channels[kind].length); channels[kind].push(R); return R;
+};
+// 비어 버린 뒤쪽 채널은 정리해요 (맨 앞 채널은 항상 유지)
+setInterval(() => { for (const k of ['day', 'night']) { const a = channels[k]; while (a.length > 1 && a[a.length - 1].players.size === 0) a.pop(); } }, 30000);
 const ACC = new Set(['hat', 'sunglasses', 'lei', 'vest', 'helmet', 'glowband', 'glowstick', 'glowglass', 'cape']);
 const VST = new Set(['serve', 'rally', 'over']);
 const PHASES = new Set(['lobby', 'count', 'run', 'return', 'dock']);
@@ -38,14 +49,14 @@ const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) :
 
 wss.on('connection', (ws, req) => {
   const q = new URL(req.url || '/ws', 'http://x').searchParams.get('room');
-  const R = rooms[q === 'night' ? 'night' : 'day'];
+  const R = pickRoom(q === 'night' ? 'night' : 'day');
+  if (!R) { ws.close(1013, 'full'); return; }
   ws.room = R;
   const { players } = R;
-  if (players.size >= MAX_PLAYERS) { ws.close(1013, 'full'); return; }
   const id = R.nextId++;
-  ws.id = id; ws.alive = true;
-  players.set(id, null);
-  ws.send(JSON.stringify({ t: 'hi', id }));
+  ws.id = id; ws.alive = true; ws.vis = new Set(); totalConn++;
+  players.set(id, null); R.clients.add(ws);
+  ws.send(JSON.stringify({ t: 'hi', id, ch: R.idx }));
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', (data) => {
     let m; try { m = JSON.parse(data.toString()); } catch { return; }
@@ -59,7 +70,7 @@ wss.on('connection', (ws, req) => {
     }
     if (m && m.t === 'vh') {   // 같이 하는 친구의 공 치기 → 게임 연 사람에게
       if (!R.vball || R.vball.owner === id) return;
-      for (const c of wss.clients) if (c.room === R && c.id === R.vball.owner && c.readyState === 1) c.send(JSON.stringify({ t: 'vh', from: id }));
+      for (const c of R.clients) if (c.id === R.vball.owner && c.readyState === 1) c.send(JSON.stringify({ t: 'vh', from: id }));
       return;
     }
     if (m && m.t === 'd') {   // 모래 그림: 같은 서버의 다른 접속자에게 그대로 전달
@@ -68,12 +79,12 @@ wss.on('connection', (ws, req) => {
       else if (m.e === 'a' && Array.isArray(m.p)) out.p = m.p.slice(0, 80).map((v) => num(v, -200, 200));
       else if (m.e !== 'e' && m.e !== 'r') return;
       const msg = JSON.stringify(out);
-      for (const c of wss.clients) if (c.room === R && c.id !== id && c.readyState === 1) c.send(msg);
+      for (const c of R.clients) if (c.id !== id && c.readyState === 1) c.send(msg);
       return;
     }
     if (m && m.t === 'fw') {   // 불꽃놀이: 같은 방 사람들에게도 똑같이 터뜨려 줘요
       const out = JSON.stringify({ t: 'fw', shape: String(m.shape || 'sphere').slice(0, 12), twin: m.twin ? 1 : 0 });
-      for (const c of wss.clients) if (c.room === R && c.id !== id && c.readyState === 1) c.send(out);
+      for (const c of R.clients) if (c.id !== id && c.readyState === 1) c.send(out);
       return;
     }
     if (m && m.t === 'f') { const lit = !!m.lit; if (lit !== R.fire.lit) R.fire = { lit, n: R.fire.n + 1 }; return; }
@@ -107,35 +118,59 @@ wss.on('connection', (ws, req) => {
       mt: Array.isArray(m.mt) ? [num(m.mt[0], 0, 2) | 0, num(m.mt[1], -200, 200), num(m.mt[2], -200, 200)] : 0
     });
   });
-  const gone = () => { players.delete(id); if (R.boat && R.boat.owner === id) R.boat = null; if (R.vball && R.vball.owner === id) R.vball = null; };
+  let leftDone = false;
+  const gone = () => { if (leftDone) return; leftDone = true; totalConn--; R.clients.delete(ws); players.delete(id); if (R.boat && R.boat.owner === id) R.boat = null; if (R.vball && R.vball.owner === id) R.vball = null; };
   ws.on('close', gone);
   ws.on('error', gone);
 });
 
-// 10Hz 로 각 방 접속자에게 그 방의 전체 상태 전송 (자기 자신 제외는 클라이언트가 id 로 처리)
+// 10Hz 로 각 채널 접속자에게 상태 전송. 사람마다 JSON 은 한 번만 만들고, 받는 사람 기준으로 가까운 사람(최대 24명)만 보내요.
 setInterval(() => {
-  for (const R of Object.values(rooms)) {
-    const list = [...R.players.values()].filter(Boolean);
-    const msg = JSON.stringify({ t: 'w', p: list, b: R.boat, v: R.vball, f: R.fire });
-    for (const ws of wss.clients) if (ws.room === R && ws.readyState === 1) ws.send(msg);
+  for (const R of allRooms()) {
+    if (!R.clients.size) continue;
+    const list = [];
+    for (const v of R.players.values()) if (v) { v.j = JSON.stringify(v); list.push(v); }
+    const total = R.players.size;
+    const tail = ',"b":' + JSON.stringify(R.boat) + ',"v":' + JSON.stringify(R.vball) + ',"f":' + JSON.stringify(R.fire) + '}';
+    for (const ws of R.clients) {
+      if (ws.readyState !== 1) continue;
+      const me = R.players.get(ws.id);
+      let pick;
+      if (list.length <= MAX_SEND + 1 && !me) pick = list;
+      else {
+        const cand = [];
+        for (const v of list) {
+          if (v.id === ws.id) continue;
+          const d2 = me ? (v.x - me.x) ** 2 + (v.z - me.z) ** 2 : 0;
+          const lim = ws.vis.has(v.id) ? AOI_OUT : AOI_IN;
+          if (v.bj || d2 < lim * lim) cand.push([d2, v]);
+        }
+        if (cand.length > MAX_SEND) { cand.sort((a, b) => a[0] - b[0]); cand.length = MAX_SEND; }
+        pick = cand.map((c) => c[1]);
+        ws.vis = new Set(pick.map((v) => v.id));
+      }
+      ws.send('{"t":"w","n":' + total + ',"p":[' + pick.map((v) => v.j).join(',') + ']' + tail);
+    }
   }
 }, 100);
 
 // 별똥별: 밤 서버에서 서버가 정한 시각·하늘 위치로 모두에게 똑같이 떨어뜨려요
 setInterval(() => {
-  const R = rooms.night, now = Date.now();
-  if (!R.players.size) return;
+  const now = Date.now();
+  for (const R of channels.night) {
+  if (!R.players.size) continue;
   if (!R.nextMeteor) R.nextMeteor = now + 15000;
-  if (now < R.nextMeteor) return;
+  if (now < R.nextMeteor) continue;
   R.nextMeteor = now + 25000 + Math.random() * 40000;
   const msg = JSON.stringify({ t: 'm', az: +(Math.random() * Math.PI * 2).toFixed(3), el: +(0.45 + Math.random() * 0.8).toFixed(3), da: +((Math.random() < 0.5 ? -1 : 1) * (0.1 + Math.random() * 0.08)).toFixed(3), de: +(0.12 + Math.random() * 0.1).toFixed(3) });
-  for (const ws of wss.clients) if (ws.room === R && ws.readyState === 1) ws.send(msg);
+  for (const ws of R.clients) if (ws.readyState === 1) ws.send(msg);
+  }
 }, 1000);
 
 // 끊긴 연결 정리
 setInterval(() => {
   for (const ws of wss.clients) {
-    if (!ws.alive) { const R = ws.room; R.players.delete(ws.id); if (R.boat && R.boat.owner === ws.id) R.boat = null; if (R.vball && R.vball.owner === ws.id) R.vball = null; ws.terminate(); continue; }
+    if (!ws.alive) { const R = ws.room; R.clients.delete(ws); R.players.delete(ws.id); if (R.boat && R.boat.owner === ws.id) R.boat = null; if (R.vball && R.vball.owner === ws.id) R.vball = null; ws.terminate(); continue; }
     ws.alive = false; ws.ping();
   }
 }, 20000);

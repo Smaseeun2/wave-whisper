@@ -39,7 +39,8 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
   const chip = document.getElementById('chip-online');
 
   let room = null, roomCheckT = 0;
-  function setCount() { if (chip) { chip.hidden = !ws || ws.readyState !== 1; chip.querySelector('b').textContent = remotes.size + 1; chip.querySelector('i').textContent = room === 'night' ? '밤 서버' : '낮 서버'; } }
+  let total = 0, myCh = 0;
+  function setCount() { if (chip) { chip.hidden = !ws || ws.readyState !== 1; chip.querySelector('b').textContent = Math.max(total, remotes.size + 1); chip.querySelector('i').textContent = (room === 'night' ? '밤 서버' : '낮 서버') + (myCh > 0 ? ' ' + (myCh + 1) : ''); } }
 
   function connect() {
     if (closed) return;
@@ -49,12 +50,13 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
     ws.onopen = () => { retry = 0; setCount(); };
     ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
-      if (m.t === 'hi') { myId = m.id; return; }
+      if (m.t === 'hi') { myId = m.id; myCh = m.ch || 0; setCount(); return; }
       if (m.t === 'd') { for (const h of drawHandlers) h(m.id, m); return; }
       if (m.t === 'fw') { for (const h of fwHandlers) h(m); return; }
       if (m.t === 'm') { for (const h of meteorHandlers) h(m); return; }
       if (m.t === 'vh') { for (const h of hitHandlers) h(m.from); return; }
       if (m.t !== 'w') return;
+      if (typeof m.n === 'number') total = m.n;
       boat = m.b || null; vball = m.v || null; if (m.f) fire = m.f;
       const seen = new Set();
       for (const p of m.p) {
@@ -62,6 +64,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
         seen.add(p.id);
         let r = remotes.get(p.id);
         if (!r) {
+          if (remotes.size >= 40) continue;   // 한 화면에 그리는 친구는 가까운 40명까지
           const a = createAnimal({ fur: p.f });
           a.setName(p.n || '수달');
           a.root.position.set(p.x, p.y, p.z);
@@ -89,7 +92,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
     };
     ws.onclose = () => {
       for (const r of remotes.values()) { dropRemote(r); }
-      remotes.clear(); setCount(); myId = null;
+      remotes.clear(); total = 0; setCount(); myId = null;
       if (!closed) setTimeout(connect, Math.min(15000, 1500 * ++retry));
     };
     ws.onerror = () => { /* onclose 에서 처리 */ };
