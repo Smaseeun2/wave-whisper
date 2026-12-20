@@ -1697,7 +1697,7 @@ async function main() {
     for (const s of [...world.photo.seats, ...(world.extraSeats ? world.extraSeats() : [])]) s.player = player.rest?.spot === s;
     world.photo.arrange(dt);
     updatePhoto(dt);
-    npcs.update(dt, time, { night, isNight, game: vb, fireLit: world.fire.lit, cheerPulse });
+    npcs.update(dt, time, { night, isNight, game: vb, fireLit: world.fire.lit, cheerPulse, player: player.pos });
     world.update(dt, time, night, camPos, sound, doFlash);
     flash.intensity *= Math.exp(-5 * dt);
     fx.update(dt, fxScale);
@@ -1786,7 +1786,7 @@ async function main() {
   startStatus.textContent = `준비 완료 · 내 자리: ${spotKind === 'chair' ? '비치체어' : '비치타올'}`;
   enterBtn.disabled = false; enterBtn.focus(); window.__loadDone?.();
 
-  window.beach = { renderer,
+  window.beach = { renderer, npcs,
     net, vg, fishing, drawBegin, drawAdd, drawEnd, drawRelease, remoteDraws, player, world, sky, vb, npcs, cam, avatar, scene, camera, spotPos, spotKind,
     teleport(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) player.yaw = yaw; player.vel.set(0, 0, 0); },
     enter() { audio.initAudio(); audio.resumeAudio(); enterNow(); },

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { createAnimal, FUR_PALETTE } from './animal.js';
 import { heightAt, SWIM_FREE } from './terrain.js';
-import { createSpot, SPOT_COLORS, inMiniZone } from './world.js';
+import { createSpot, SPOT_COLORS, inMiniZone, PHOTO } from './world.js';
 import { randomNickname } from './names.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -119,7 +119,46 @@ export function createNPCs(scene, world, count = 8) {
 
   const inWater = (p) => -heightAt(p.x, p.z) > 0.95;
 
+  // ── 해변의 다양한 활동: 구멍가게 구경, 포토존 포즈, 모래성 옆에 앉기, 바다 보며 멍, 조깅, 춤 ──
+  const seaFace = (x, z) => new THREE.Vector3(x, 0, z - 20);
+  function tryActivity(n, night) {
+    const pickA = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const acts = ['seaSit', 'jog', 'dance'];
+    if (!night) acts.push('hut', 'hut', 'photo', 'photo', 'castle', 'seaSit', 'wade');
+    else acts.push('stars', 'stars');
+    const a = pickA(acts);
+    n.act = null; n.fast = false;
+    if (a === 'hut') {
+      const h = world.hut; n.target = new THREE.Vector3(h.x + rnd(-2.2, 2.2), 0, h.z - rnd(3.4, 4.4));
+      n.act = { anim: 'idle', face: new THREE.Vector3(h.x, 0, h.z), dur: rnd(5, 9), wave: true };
+    } else if (a === 'photo') {
+      n.target = new THREE.Vector3(PHOTO.x + rnd(-1.6, 1.6), 0, PHOTO.z + rnd(1.8, 3.4));
+      n.act = { anim: Math.random() < 0.5 ? 'cheer' : 'wave', face: seaFace(PHOTO.x, PHOTO.z + 4), dur: rnd(3.5, 6) };
+    } else if (a === 'castle' && (world.castles || []).length) {
+      const c = pickA(world.castles), ang = rnd(0, 6.28);
+      n.target = new THREE.Vector3(c.x + Math.cos(ang) * (c.r + 1.1), 0, c.z + Math.sin(ang) * (c.r + 1.1));
+      n.act = { anim: 'sit', face: new THREE.Vector3(c.x, 0, c.z), dur: rnd(9, 16) };
+    } else if (a === 'seaSit' || a === 'stars') {
+      const x = THREE.MathUtils.clamp(n.pos.x + rnd(-14, 14), -60, 60);
+      n.target = new THREE.Vector3(x, 0, rnd(3.2, 5.5));
+      n.act = { anim: 'sit', face: seaFace(x, 4), dur: rnd(10, 22), look: a === 'stars' };
+    } else if (a === 'wade') {
+      const x = THREE.MathUtils.clamp(n.pos.x + rnd(-14, 14), -60, 60);
+      n.target = new THREE.Vector3(x, 0, -rnd(0.1, 0.5));
+      n.act = { anim: 'idle', face: seaFace(x, 0), dur: rnd(5, 10), wave: true };
+    } else if (a === 'jog') {
+      const dir = n.pos.x > 0 ? -1 : 1;
+      n.target = new THREE.Vector3(THREE.MathUtils.clamp(n.pos.x + dir * rnd(35, 70), -70, 70), 0, rnd(2.8, 5));
+      n.fast = true; n.act = { anim: 'idle', dur: 0.1 };
+    } else if (a === 'dance') {
+      n.act = { anim: 'cheer', dur: rnd(4, 7), face: null }; n.mode = 'act'; n.actT = n.act.dur; return true;
+    } else return false;
+    n.mode = 'walk'; n.timer = 0; return true;
+  }
+
   function chooseDay(n) {
+    if (Math.random() < 0.38 && tryActivity(n, false)) return;
+    n.act = null; n.fast = false;
     const r = Math.random();
     if (r < 0.28) { n.target = new THREE.Vector3(rnd(-70, 70), 0, rnd(5, 40)); n.mode = 'walk'; n.timer = 0; return; }
     if (r < 0.52) { n.target = n.kind === 'chair' ? n.spotPos.clone().add(new THREE.Vector3(0, 0, 0.1)) : n.spotPos.clone().add(new THREE.Vector3(0, 0, -0.55)); n.mode = 'goHome'; return; }
@@ -180,7 +219,17 @@ export function createNPCs(scene, world, count = 8) {
       }
       if (n.cheerDelay > 0) n.cheerDelay -= dt;
 
+      // 가까이 온 사용자에게 손 흔들어 인사
+      if (ctx.player && n.waveT > 0) n.waveT -= dt;
+      if (ctx.player && !n.waveT && (n.mode === 'idle' || n.mode === 'rest' || n.mode === 'act') && n.role === 'free' && !n.hiT) {
+        const dx = ctx.player.x - n.pos.x, dz = ctx.player.z - n.pos.z;
+        if (dx * dx + dz * dz < 30 && Math.random() < dt * 0.25) { n.hiT = 2.4; n.waveT = 25 + Math.random() * 20; }
+      }
       let animMode = 'idle', speed = 0;
+      if (n.hiT > 0) {
+        n.hiT -= dt;
+        if (n.mode === 'idle' || n.mode === 'act') { animMode = 'wave'; n.yaw = lerpAngle(n.yaw, Math.atan2(ctx.player.x - n.pos.x, ctx.player.z - n.pos.z), 1 - Math.exp(-7 * dt)); }
+      }
       if (n.cheerT > 0 && n.cheerDelay <= 0) {
         n.cheerT -= dt; animMode = 'cheer';
         if (n.face) n.yaw = lerpAngle(n.yaw, Math.atan2(n.face.x - n.pos.x, n.face.z - n.pos.z), 1 - Math.exp(-8 * dt));
@@ -192,11 +241,12 @@ export function createNPCs(scene, world, count = 8) {
           else if (n.mode === 'goHome') { n.mode = 'rest'; n.timer = rnd(8, 20); n.rest = n.kind === 'chair' ? 'sit' : 'lie'; }
           else if (n.sitAtFire) { n.mode = 'rest'; n.timer = 9999; n.rest = 'sit'; }
           else if (n.role === 'spectate') { n.mode = 'watch'; n.timer = 9999; }
+          else if (n.act && !n.fast) { n.mode = 'act'; n.actT = n.act.dur; }
           else { n.mode = 'idle'; n.timer = rnd(2, 6); }
-          n.swimTrip = false;
+          n.swimTrip = false; n.fast = false;
         } else {
           const swimming = inWater(n.pos);
-          const sp = swimming ? 1.3 : (n.role === 'spectate' ? 3.0 : 1.9);
+          const sp = swimming ? 1.3 : (n.role === 'spectate' || n.fast ? 3.0 : 1.9);
           to.normalize();
           // 낮에 바다로 가는 NPC는 수영 한계 안쪽에서만
           let nx = n.pos.x + to.x * sp * dt, nz = n.pos.z + to.z * sp * dt;
@@ -223,6 +273,13 @@ export function createNPCs(scene, world, count = 8) {
           else n.yaw = lerpAngle(n.yaw, n.rest === 'lie' ? Math.PI : Math.PI, 1 - Math.exp(-5 * dt));
         }
         if (n.timer <= 0) { n.mode = 'idle'; n.timer = 0.5; releaseBench(n); }
+      } else if (n.mode === 'act') {   // 하던 활동 하기: 앉기/춤/손 흔들기 등
+        n.actT -= dt; const a = n.act || { anim: 'idle' };
+        animMode = a.anim;
+        if (a.wave && n.actT > 0 && Math.floor(n.actT * 0.45) % 2 === 0 && n.actT < a.dur - 1.5) animMode = 'wave';
+        if (a.look) animMode = 'sit';
+        if (a.face) n.yaw = lerpAngle(n.yaw, Math.atan2(a.face.x - n.pos.x, a.face.z - n.pos.z), 1 - Math.exp(-5 * dt));
+        if (n.actT <= 0 || n.role === 'spectate' || (isNight && n.role !== 'night')) { n.mode = 'idle'; n.timer = rnd(0.5, 2); n.act = null; }
       } else if (n.mode === 'watch') {
         animMode = 'idle';
         if (n.face) n.yaw = lerpAngle(n.yaw, Math.atan2(n.face.x - n.pos.x, n.face.z - n.pos.z), 1 - Math.exp(-6 * dt));
@@ -231,7 +288,8 @@ export function createNPCs(scene, world, count = 8) {
         if (inWater(n.pos)) animMode = 'swim';
         if (n.timer <= 0) {
           if (isNight) {   // 밤에도 모래사장을 어슬렁어슬렁 돌아다녀요
-            if (!n.sitAtFire && Math.random() < 0.6) { n.target = new THREE.Vector3(THREE.MathUtils.clamp(n.pos.x + rnd(-18, 18), -70, 70), 0, rnd(6, 40)); n.mode = 'walk'; n.timer = 0; }
+            if (!n.sitAtFire && Math.random() < 0.3 && tryActivity(n, true)) { /* 밤 활동 */ }
+            else if (!n.sitAtFire && Math.random() < 0.6) { n.target = new THREE.Vector3(THREE.MathUtils.clamp(n.pos.x + rnd(-18, 18), -70, 70), 0, rnd(6, 40)); n.mode = 'walk'; n.timer = 0; }
             else { n.mode = 'idle'; n.timer = rnd(2, 5); }
           } else chooseDay(n);
         }
