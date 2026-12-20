@@ -131,9 +131,10 @@ export function createNPCs(scene, world, count = 8) {
     if (a === 'hut') {
       const h = world.hut; n.target = new THREE.Vector3(h.x + rnd(-2.2, 2.2), 0, h.z - rnd(3.4, 4.4));
       n.act = { anim: 'idle', face: new THREE.Vector3(h.x, 0, h.z), dur: rnd(5, 9), wave: true };
-    } else if (a === 'photo') {
-      n.target = new THREE.Vector3(PHOTO.x + rnd(-1.6, 1.6), 0, PHOTO.z + rnd(1.8, 3.4));
-      n.act = { anim: Math.random() < 0.5 ? 'cheer' : 'wave', face: seaFace(PHOTO.x, PHOTO.z + 4), dur: rnd(3.5, 6) };
+    } else if (a === 'photo') {   // 벤치 옆 데크에 서서 사진 찍는 쪽(+z)을 보고 포즈
+      const side = Math.random() < 0.5 ? -1 : 1, ph = world.photo;
+      n.target = new THREE.Vector3(PHOTO.x + side * rnd(1.9, 3.1), 0, PHOTO.z + rnd(0.9, 2.6));
+      n.act = { anim: Math.random() < 0.5 ? 'cheer' : 'wave', face: new THREE.Vector3(ph.camObj.x + side * 0.6, 0, ph.camObj.z), dur: rnd(3.5, 6) };
     } else if (a === 'castle' && (world.castles || []).length) {
       const c = pickA(world.castles), ang = rnd(0, 6.28);
       n.target = new THREE.Vector3(c.x + Math.cos(ang) * (c.r + 1.1), 0, c.z + Math.sin(ang) * (c.r + 1.1));
@@ -181,6 +182,7 @@ export function createNPCs(scene, world, count = 8) {
   }
   function releaseBench(n) { if (n.benchSeat) { n.benchSeat.npc = null; n.benchSeat = null; } }
 
+  let wavePrev = false;
   function update(dt, time, ctx) {
     const { night, isNight, game, fireLit, cheerPulse } = ctx;
     for (let idx = 0; idx < list.length; idx++) {
@@ -226,9 +228,18 @@ export function createNPCs(scene, world, count = 8) {
         if (dx * dx + dz * dz < 30 && Math.random() < dt * 0.25) { n.hiT = 2.4; n.waveT = 25 + Math.random() * 20; }
       }
       let animMode = 'idle', speed = 0;
+      // 사용자가 인사(Z)하면 가까이 있는 NPC가 잠깐 뒤 인사를 받아 줘요
+      if (ctx.playerWave && !wavePrev && ctx.player) {
+        const dx = ctx.player.x - n.pos.x, dz = ctx.player.z - n.pos.z;
+        if (dx * dx + dz * dz < 12 * 12 && n.mode !== 'rest' && !(n.mode === 'walk' && n.role === 'spectate')) n.replyIn = 0.3 + Math.random() * 1.0 + Math.hypot(dx, dz) * 0.05;
+      }
+      if (n.replyIn > 0) {
+        n.replyIn -= dt;
+        if (n.replyIn <= 0) { n.replyIn = 0; n.hiT = 2.8; n.waveT = 8; if (n.mode === 'walk' || n.mode === 'goHome') { n.mode = 'idle'; n.timer = 3.2; n.fast = false; n.act = null; n.benchSeat && releaseBench(n); n.sitAtFire = false; } }
+      }
       if (n.hiT > 0) {
         n.hiT -= dt;
-        if (n.mode === 'idle' || n.mode === 'act') { animMode = 'wave'; n.yaw = lerpAngle(n.yaw, Math.atan2(ctx.player.x - n.pos.x, ctx.player.z - n.pos.z), 1 - Math.exp(-7 * dt)); }
+        if (n.mode === 'idle' || n.mode === 'act' || n.mode === 'watch') { animMode = 'wave'; n.yaw = lerpAngle(n.yaw, Math.atan2(ctx.player.x - n.pos.x, ctx.player.z - n.pos.z), 1 - Math.exp(-7 * dt)); }
       }
       if (n.cheerT > 0 && n.cheerDelay <= 0) {
         n.cheerT -= dt; animMode = 'cheer';
@@ -307,6 +318,7 @@ export function createNPCs(scene, world, count = 8) {
       A.root.rotation.y = n.yaw;
       A.update(dt, { mode: sw ? 'swim' : animMode, speed, t: time + idx * 3.1, sway: (n.sitAtFire && guitarist.playing && animMode === 'sit') ? 1 : 0 });
     }
+    wavePrev = !!ctx.playerWave;
   }
 
   function updateAll(dt, time, ctx) { update(dt, time, ctx); updateGuitarist(dt, time, ctx); }

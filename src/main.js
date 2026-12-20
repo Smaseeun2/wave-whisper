@@ -1697,7 +1697,7 @@ async function main() {
     for (const s of [...world.photo.seats, ...(world.extraSeats ? world.extraSeats() : [])]) s.player = player.rest?.spot === s;
     world.photo.arrange(dt);
     updatePhoto(dt);
-    npcs.update(dt, time, { night, isNight, game: vb, fireLit: world.fire.lit, cheerPulse, player: player.pos });
+    npcs.update(dt, time, { night, isNight, game: vb, fireLit: world.fire.lit, cheerPulse, player: player.pos, playerWave: player.emote === 'wave' });
     world.update(dt, time, night, camPos, sound, doFlash);
     flash.intensity *= Math.exp(-5 * dt);
     fx.update(dt, fxScale);
