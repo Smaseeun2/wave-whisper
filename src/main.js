@@ -374,6 +374,7 @@ async function main() {
   tap('#btn-fp', () => toggleFP());
   tap('#btn-sit', () => { if (entered && !adOpen) toggleSit(); });
   tap('#btn-lie', () => { if (entered && !adOpen) toggleLie(); });
+  tap('#pz-in', () => setPzZoom(pz.zoom * 0.82)); tap('#pz-out', () => setPzZoom(pz.zoom / 0.82));
   tap('#btn-wave', () => { if (entered && !adOpen) doEmote('wave'); });
   tap('#btn-jump', () => { if (entered && !adOpen) act.jump = true; });
   tap('#btn-cheer', () => { if (entered && !adOpen) doEmote('cheer'); });
@@ -394,6 +395,7 @@ async function main() {
     if (player.stick) { if (mouse.down) { computeDrawPoint(); drawStep(); } return; }
     const p = ptrs.get(e.pointerId); if (!p) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (ptrs.size === 2 && pz.on) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); setPzZoom(pz.zoom * (pinch / Math.max(d, 1))); pinch = d; return; }
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); cam.dist = clamp(cam.dist * (pinch / Math.max(d, 1)), 2.8, 16); pinch = d; return; }
     cam.yaw -= dx * 0.0052; cam.autoYaw = 0; camTouchT = 3;
     if (cam.skyK > 0.5) cam.skyPitch = clamp(cam.skyPitch - dy * 0.004, 0.1, 1.45);
@@ -401,7 +403,7 @@ async function main() {
   });
   const pend = (e) => { ptrs.delete(e.pointerId); if (mouse.down) { mouse.down = false; drawEnd(); strokeOpen = false; } };
   canvas.addEventListener('pointerup', pend); canvas.addEventListener('pointercancel', pend);
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(cam.dist * (1 + Math.sign(e.deltaY) * 0.08), 2.8, 16); }, { passive: false });
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (pz.on) { setPzZoom(pz.zoom * (1 + Math.sign(e.deltaY) * 0.08)); return; } cam.dist = clamp(cam.dist * (1 + Math.sign(e.deltaY) * 0.08), 2.8, 16); }, { passive: false });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ── 행동들 ──
@@ -566,28 +568,34 @@ async function main() {
     return cands[0];
   }
   // ── 포토존 촬영: 타이머 후 카메라 시점으로 한 장 찍어 저장 창을 띄움 ──
-  const pz = { on: false, t: 0, shown: -1, fire: false };
+  const pz = { on: false, t: 0, shown: -1, fire: false, zoom: 1 };
+  const pzZoomBox = $('#pz-zoom');
+  const setPzZoom = (z) => { pz.zoom = clamp(z, 0.3, 1.5); if (pz.on && pz.t < 3) pz.t = 3; };   // 줌하는 중엔 바로 찍히지 않게 여유를 줘요
   const pzCount = $('#pz-count'), pzFlash = $('#pz-flash');
   const photoCam = new THREE.PerspectiveCamera(40, 1, 0.1, 600);
   function startPhoto(sec) {
     if (pz.on) return;
-    pz.on = true; pz.t = sec; pz.shown = -1; world.photo.countdown = true;
+    pz.on = true; pz.t = sec; pz.shown = -1; pz.zoom = 1; world.photo.countdown = true; pzZoomBox.hidden = false; document.body.classList.add('photoing');
     ui.toast(sec > 4 ? '📸 곧 찍어요!' : '📸 웃어요!', 2600);
   }
-  function cancelPhoto() { pz.on = false; pz.fire = false; world.photo.countdown = false; pzCount.hidden = true; }
+  function cancelPhoto() { pz.on = false; pz.fire = false; world.photo.countdown = false; pzCount.hidden = true; pzZoomBox.hidden = true; document.body.classList.remove('photoing'); }
   function updatePhoto(dt) {
     if (!pz.on) return;
     if (player.escort || vb.active || mg.active) { cancelPhoto(); return; }
     pz.t -= dt;
     const n = Math.ceil(pz.t);
     if (n !== pz.shown && n > 0) { pz.shown = n; pzCount.textContent = n; pzCount.hidden = false; pzCount.classList.remove('pop'); void pzCount.offsetWidth; pzCount.classList.add('pop'); sound.pickup(); }
-    if (pz.t <= 0) { pz.on = false; pz.fire = true; world.photo.countdown = false; pzCount.hidden = true; }
+    if (pz.t <= 0) { pz.on = false; pz.fire = true; world.photo.countdown = false; pzCount.hidden = true; pzZoomBox.hidden = true; document.body.classList.remove('photoing'); }
+  }
+  function setPhotoCam() {
+    const v = world.photo.view;
+    photoCam.aspect = camera.aspect; photoCam.fov = clamp(v.fov * pz.zoom, 8, 75); photoCam.updateProjectionMatrix();
+    photoCam.position.set(v.px, v.py, v.pz); photoCam.lookAt(v.tx, v.ty, v.tz);
   }
   function renderPhoto() {
     pz.fire = false;
     const v = world.photo.view;
-    photoCam.aspect = camera.aspect; photoCam.fov = v.fov; photoCam.updateProjectionMatrix();
-    photoCam.position.set(v.px, v.py, v.pz); photoCam.lookAt(v.tx, v.ty, v.tz);
+    setPhotoCam();
     const was = avatar.root.visible; avatar.root.visible = true;
     renderer.render(scene, photoCam);
     doCapture();
@@ -1750,7 +1758,7 @@ async function main() {
       const a = clamp((d - 3.5) / 5, 0.12, 1);
       um[0].opacity += (a - um[0].opacity) * Math.min(1, dt * 8); um[1].opacity = um[0].opacity;
     }
-    renderer.render(scene, camera);
+    if (pz.on) { setPhotoCam(); renderer.render(scene, photoCam); } else renderer.render(scene, camera);   // 촬영 준비 중에는 카메라 시점으로 보여줘요 (줌 가능)
     if (pz.fire) renderPhoto();
     else if (captureReq) doCapture();
 
@@ -1788,7 +1796,7 @@ async function main() {
   startStatus.textContent = `준비 완료 · 내 자리: ${spotKind === 'chair' ? '비치체어' : '비치타올'}`;
   enterBtn.disabled = false; enterBtn.focus(); window.__loadDone?.();
 
-  window.beach = { renderer, npcs,
+  window.beach = { renderer, npcs, startPhoto,
     net, vg, fishing, drawBegin, drawAdd, drawEnd, drawRelease, remoteDraws, player, world, sky, vb, npcs, cam, avatar, scene, camera, spotPos, spotKind,
     teleport(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) player.yaw = yaw; player.vel.set(0, 0, 0); },
     enter() { audio.initAudio(); audio.resumeAudio(); enterNow(); },
