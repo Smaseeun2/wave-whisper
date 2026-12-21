@@ -16,6 +16,7 @@ import { createBlower } from './blower.js';
 import { createShowers } from './shower.js';
 import { randomNickname } from './names.js';
 import { createSandDraw } from './sanddraw.js';
+import { stripKeys } from './keys.js';
 import { createNPCs, pickSpotPosition, placeSpot, allSpots } from './npc.js';
 import { createVolleyball } from './game.js';
 import { showRewardedAd } from './ads.js';
@@ -117,7 +118,7 @@ async function main() {
 
   // ── UI ──
   // 이모티콘 없이 짧고 깔끔하게 보여 줘요
-  const plain = (t) => String(t).replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s{2,}/g, ' ').replace(/^[\s·\-–—]+/, '').trim();
+  const plain = (t) => stripKeys(t).replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s{2,}/g, ' ').replace(/^[\s·\-–—]+/, '').trim();
   const ui = {
     toastEl: $('#toast'), promptEl: $('#prompt'),
     toast(msg, ms = 2600) {
@@ -137,6 +138,7 @@ async function main() {
   // ── 비치발리볼 ──
   const cheerPulse = { version: 0 };
   const gb = { box: $('#gamebox'), rally: $('#gb-rally'), best: $('#gb-best'), hint: $('#gb-hint') };
+  gb.hint.textContent = stripKeys(gb.hint.textContent);
   // 점수내기: 점수판을 눌러 켜면, 한 점이 끝날 때마다 같은 편에서 다시 서브해서 5점 먼저 내는 쪽이 승리
   const match = { on: false, me: 0, opp: 0, target: 5 };
   const board = () => world.court.scoreboard;

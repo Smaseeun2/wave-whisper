@@ -1,6 +1,7 @@
 // 해변 미니게임 3종: 수박 깨기 / 튜브 고리 던지기 / 깃발 달리기
 // 밤에도 열려요. 최고 기록은 localStorage 에 저장.
 import * as THREE from 'three';
+import { stripKeys } from './keys.js';
 import { heightAt } from './terrain.js';
 import { sign, inMiniZone } from './world.js';
 
@@ -103,7 +104,7 @@ export function createMinigames({ scene, world, fx, sound, player, isNight, toas
     if (cur) return;
     cur = game; game.freeze = game.id !== 'flag' && game.id !== 'treasure';
     if (game.freeze) { const st = game.st; player.pos.x = st.x; player.pos.z = st.z; player.vel.set(0, 0, 0); player.yaw = Math.atan2(st.f[0], st.f[1]); }
-    showHud(game.name); el.hint.textContent = game.id === 'flag' ? '' : game.id === 'treasure' ? '' : 'Space / E / 버튼 / 클릭 으로 멈추기 · Esc 그만두기';
+    showHud(game.name); el.hint.textContent = game.id === 'flag' ? '' : game.id === 'treasure' ? '' : stripKeys('Space / E / 버튼 / 클릭 으로 멈추기 · Esc 그만두기');
     el.score.textContent = ''; el.sub.textContent = '';
     game.start();
   }

@@ -2,6 +2,7 @@
 //  로비(2~5명, 모두 '준비') → 3초 카운트 → 30초 주행(점점 빨라지고 파도에 튕김, 20초 이후엔 떨어질 수 있음 — ◀▶ 랜덤 연타로 버티기)
 //  → 선착장 복귀. 떨어지면 구조대원이 옴. 전원이 떨어지면 즉시 종료.
 import * as THREE from 'three';
+import { stripKeys } from './keys.js';
 import { heightAt, SWIM_TUBE, SWIM_FREE } from './terrain.js';
 import { createAnimal, FUR_PALETTE } from './animal.js';
 import { createBananaBoat, createMotorBoat, BB } from './ride.js';
@@ -111,7 +112,7 @@ export function createBananaRide({ scene, fx, sound, player, avatar, toast, isNi
     else if (S.phase === 'count') msg = '곧 출발해요! 꽉 잡아요 🍌';
     else if (S.phase === 'run') msg = S.ch ? '💥 균형! 화살표 방향 키(◀ ▶ / A D)를 연타!' : (S.t >= DANGER_T ? '⚠️ 이제부터 튕겨 떨어질 수 있어요!' : `속도 UP! ${Math.max(0, Math.ceil(RUN_T - S.t))}초`);
     else if (S.phase === 'return') msg = S.over ? '모두 떨어져서 종료!' : '해안으로 돌아가는 중…';
-    ui.msg.textContent = msg;
+    ui.msg.textContent = stripKeys(msg);
     // 주행 중에는 칸/속도/남은 시간 표시를 모두 숨기고, 균형 잡기(화살표) 때만 패널을 보여요
     const driving = !inLobby;
     for (const e of [q('.bb-title'), ui.seats, ui.msg, ui.bar]) e.style.display = driving ? 'none' : '';

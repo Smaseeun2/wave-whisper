@@ -336,3 +336,6 @@ body.blowing #prompt { display: none !important; }
 
 /* 낚시 중에는 조이스틱을 숨겨서 당기기 버튼(바 바로 아래)과 겹치지 않게 */
 body.fishing #joystick { opacity: 0; pointer-events: none; }
+
+/* 모바일/좁은 화면: 키보드 키 표시 숨김 */
+@media (max-width: 900px), (pointer: coarse) { kbd, #prompt kbd, #eatpanel kbd { display: none !important; } }
