@@ -31,7 +31,7 @@ const server = http.createServer((req, res) => {
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
 // 서버(방)는 두 개: 낮 서버 / 밤 서버. 각 방은 접속자·보트·배구·캠프파이어 상태를 따로 가져요.
 let totalConn = 0;
-const mkRoom = (kind, idx) => ({ kind, idx, players: new Map(), clients: new Set(), nextId: 1, vball: null, boat: null, fire: { lit: false, n: 0 } });
+const mkRoom = (kind, idx) => ({ kind, idx, players: new Map(), clients: new Set(), nextId: 1, vball: null, boat: null, fire: { lit: false, n: 0 }, strokes: [] });
 const channels = { day: [mkRoom('day', 0)], night: [mkRoom('night', 0)] };
 const allRooms = () => [...channels.day, ...channels.night];
 const pickRoom = (kind) => {   // 가장 앞 채널부터 채워요
@@ -57,6 +57,7 @@ wss.on('connection', (ws, req) => {
   ws.id = id; ws.alive = true; ws.vis = new Set(); totalConn++;
   players.set(id, null); R.clients.add(ws);
   ws.send(JSON.stringify({ t: 'hi', id, ch: R.idx }));
+  if (R.strokes.length) ws.send(JSON.stringify({ t: 'dh', s: R.strokes.map((q) => [q.id, q.pts]) }));
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', (data) => {
     let m; try { m = JSON.parse(data.toString()); } catch { return; }
@@ -78,6 +79,11 @@ wss.on('connection', (ws, req) => {
       if (m.e === 'b') { out.x = num(m.x, -200, 200); out.z = num(m.z, -200, 200); }
       else if (m.e === 'a' && Array.isArray(m.p)) out.p = m.p.slice(0, 80).map((v) => num(v, -200, 200));
       else if (m.e !== 'e' && m.e !== 'r') return;
+      // 최근 그림을 기억해 뒀다가 늦게 들어온 사람에게도 보여줘요 (선마다 최대 400점, 방 전체 60개, 70초)
+      const now = Date.now(), st = R.strokes;
+      while (st.length && now - st[0].t > 70000) st.shift();
+      if (m.e === 'b') { st.push({ id, t: now, pts: [out.x, out.z] }); if (st.length > 60) st.shift(); }
+      else if (m.e === 'a') { for (let i = st.length - 1; i >= 0; i--) if (st[i].id === id) { if (st[i].pts.length < 800) st[i].pts.push(...out.p); st[i].t = now; break; } }
       const msg = JSON.stringify(out);
       for (const c of R.clients) if (c.id !== id && c.readyState === 1) c.send(msg);
       return;

@@ -52,6 +52,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (m.t === 'hi') { myId = m.id; myCh = m.ch || 0; setCount(); return; }
       if (m.t === 'd') { for (const h of drawHandlers) h(m.id, m); return; }
+      if (m.t === 'dh') { for (const [sid, pts] of m.s) { for (const h of drawHandlers) { h(sid, { e: 'b', x: pts[0], z: pts[1] }); h(sid, { e: 'a', p: pts.slice(2) }); h(sid, { e: 'e' }); h(sid, { e: 'r' }); } } return; }
       if (m.t === 'fw') { for (const h of fwHandlers) h(m); return; }
       if (m.t === 'm') { for (const h of meteorHandlers) h(m); return; }
       if (m.t === 'vh') { for (const h of hitHandlers) h(m.from); return; }
