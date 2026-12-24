@@ -1301,7 +1301,7 @@ async function main() {
     // 달리기 중 넘어짐 (모래/얕은 물에서만, 게임 중 제외)
     const hSpeed = Math.hypot(player.vel.x, player.vel.z);
     if (!frozen && running && hSpeed > 4.6 && player.onGround && !player.swimming && player.depth < 0.5 && !playingVb() && !player.escort) {
-      const hazard = player.carry ? 0.16 : 0.11;
+      const hazard = player.carry ? 0.06 : 0.04;
       if (Math.random() < hazard * dt) startTrip();
     }
     if (player.tripT >= 0) {
