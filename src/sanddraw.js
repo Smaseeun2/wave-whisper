@@ -20,7 +20,8 @@ function strip(color, opacity, width, dy, order) {
   return mesh;
 }
 
-export function createSandDraw(scene) {
+// shortcut: 남이 그린 선(wet=false)은 우리 쪽 파도로 지우지 않아요 (파도 시간이 접속자마다 달라서 멀쩡한 선이 사라졌어요)
+export function createSandDraw(scene, wet = true) {
   const strokes = [];
   let cur = null, pen = false;   // pen: 그리는 중(파도에 지워져도 이어서 그려요)
 
@@ -50,9 +51,9 @@ export function createSandDraw(scene) {
     while (strokes.length > MAX_STROKES) remove(strokes[0]);
   }
   function add(x, z) {
-    if (!cur && pen) { if (washEdgeZ(x, clock) + 0.05 > z) return; begin(x, z); return; }
+    if (!cur && pen) { if (wet && washEdgeZ(x, clock) + 0.05 > z) return; begin(x, z); return; }
     if (!cur || cur.pts.length >= MAX_PTS) return;
-    if (washEdgeZ(x, clock) + 0.05 > z) return;   // 물이 닿은 자리는 그려지지 않아요
+    if (wet && washEdgeZ(x, clock) + 0.05 > z) return;   // 물이 닿은 자리는 그려지지 않아요
     const l = cur.pts[cur.pts.length - 1];
     if (Math.hypot(x - l.x, z - l.z) < 0.05) return;
     cur.pts.push({ x, z }); rebuild(cur);
@@ -96,7 +97,7 @@ export function createSandDraw(scene) {
     }
   }
   function update(dt, time = clock + dt) {
-    clock = time; wash();
+    clock = time; if (wet) wash();
     for (let i = strokes.length - 1; i >= 0; i--) {
       const s = strokes[i];
       s.fac += (Math.max(0, 1 - s.steps / 3) - s.fac) * (1 - Math.exp(-10 * dt));

@@ -274,7 +274,7 @@ async function main() {
     if (!drawReg) {
       drawReg = true;
       net.onDraw((id, m) => {
-        let d = remoteDraws.get(id); if (!d) { d = createSandDraw(scene); remoteDraws.set(id, d); }
+        let d = remoteDraws.get(id); if (!d) { d = createSandDraw(scene, false); remoteDraws.set(id, d); }
         if (m.e === 'b') d.begin(m.x, m.z);
         else if (m.e === 'a' && m.p) for (let i = 0; i + 1 < m.p.length; i += 2) d.add(m.p[i], m.p[i + 1]);
         else if (m.e === 'e') d.end();
@@ -1301,7 +1301,7 @@ async function main() {
     // 달리기 중 넘어짐 (모래/얕은 물에서만, 게임 중 제외)
     const hSpeed = Math.hypot(player.vel.x, player.vel.z);
     if (!frozen && running && hSpeed > 4.6 && player.onGround && !player.swimming && player.depth < 0.5 && !playingVb() && !player.escort) {
-      const hazard = player.carry ? 0.06 : 0.04;
+      const hazard = player.carry ? 0.025 : 0.015;
       if (Math.random() < hazard * dt) startTrip();
     }
     if (player.tripT >= 0) {
