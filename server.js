@@ -130,7 +130,7 @@ wss.on('connection', (ws, req) => {
   ws.on('error', gone);
 });
 
-// 10Hz 로 각 채널 접속자에게 상태 전송. 사람마다 JSON 은 한 번만 만들고, 받는 사람 기준으로 가까운 사람(최대 24명)만 보내요.
+// 20Hz 로 각 채널 접속자에게 상태 전송. 사람마다 JSON 은 한 번만 만들고, 받는 사람 기준으로 가까운 사람(최대 24명)만 보내요.
 setInterval(() => {
   for (const R of allRooms()) {
     if (!R.clients.size) continue;
@@ -158,7 +158,7 @@ setInterval(() => {
       ws.send('{"t":"w","n":' + total + ',"p":[' + pick.map((v) => v.j).join(',') + ']' + tail);
     }
   }
-}, 100);
+}, 50);
 
 // 별똥별: 밤 서버에서 서버가 정한 시각·하늘 위치로 모두에게 똑같이 떨어뜨려요
 setInterval(() => {

@@ -1794,6 +1794,12 @@ async function main() {
   requestAnimationFrame(loop);
 
   startStatus.textContent = `준비 완료 · 내 자리: ${spotKind === 'chair' ? '비치체어' : '비치타올'}`;
+  // 처음 보이는 순간 끊기지 않게: 숨어 있는 것(미니게임 물건, 효과 등)까지 미리 셰이더를 컴파일해 둬요
+  try {
+    const hid = []; scene.traverse((o) => { if (!o.visible && !o.isLight) { hid.push(o); o.visible = true; } });
+    renderer.compile(scene, camera);
+    for (const o of hid) o.visible = false;
+  } catch (e) { /* 컴파일 실패해도 게임은 계속 */ }
   enterBtn.disabled = false; enterBtn.focus(); window.__loadDone?.();
 
   window.beach = { renderer, npcs, startPhoto,

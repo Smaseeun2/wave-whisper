@@ -115,10 +115,10 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
         connect(); if (onRoom) onRoom(next);
       }
     }
-    // 내 상태 전송 (10Hz)
+    // 내 상태 전송 (20Hz)
     sendT -= dt;
     if (entered && sendT <= 0 && ws && ws.readyState === 1) {
-      sendT = 0.1;
+      sendT = 0.05;
       const p = avatar.root.position, st = getMode();
       ws.send(JSON.stringify({ t: 's', n: myName, f: avatar.fur.getHex(), x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +avatar.root.rotation.y.toFixed(3), m: st.mode, s: +st.speed.toFixed(2), tb: st.tube ? 1 : 0, ac: avatar.getAccessories(), mt: st.mat || 0, bj: flags.bj, br: flags.br, bo: flags.bo, md: flags.md, sh: flags.sh, sc: flags.sc, sy: flags.sy, hd: flags.hd, hs: flags.hs, fn: flags.fn, fk: flags.fk, rs: flags.rs, e: st.eat ? [EAT_KINDS.indexOf(st.eat.kind), +(st.eat.k || 0).toFixed(2), st.eat.place || 0] : 0, c: st.cup ? [st.cup[0], +st.cup[1].toFixed(2)] : 0 }));
     }
