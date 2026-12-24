@@ -1,7 +1,7 @@
 // 멀티플레이: 서버(WebSocket)와 위치를 주고받고, 다른 접속자를 수달로 보여줘요.
 // 서버에 연결이 안 되면(로컬 정적 서버 등) 조용히 혼자 노는 모드로 동작해요.
 import { makeShell } from './shell.js';
-import { makeShrimpStick, makeSnackBag } from './gull.js';
+import { makeShrimpStick, makeSnackBag, makeGull, flapGull, foldGull } from './gull.js';
 import * as THREE from 'three';
 import { heightAt } from './terrain.js';
 import { createAnimal, view } from './animal.js';
@@ -15,7 +15,7 @@ const EAT_KINDS = ['hold', 'noodle', 'sip', 'cola'];
 
 export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, onRoom }) {
   const HOME = { x: 56, z: 5 };
-  function dropRemote(r) { scene.remove(r.a.root); if (r.mat) scene.remove(r.mat); if (r.guard) { scene.remove(r.guard.root); r.guard = null; } }
+  function dropRemote(r) { if (r.gull) { scene.remove(r.gull); r.gull = null; } scene.remove(r.a.root); if (r.mat) scene.remove(r.mat); if (r.guard) { scene.remove(r.guard.root); r.guard = null; } }
   // 다른 사람을 구하러 오는 안전요원: 여러 명이 동시에 구조돼도 각자 한 마리씩
   function guardStep(r, dt, time) {
     const rs = (r.raw && r.raw.rs) || 0;
@@ -31,7 +31,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
     g.root.rotation.y = yaw; g.update(dt, { mode: 'idle', speed: 0, t: time });
   }
   const remotes = new Map();   // id → { a, tx,ty,tz,tr, mode, speed, name, fur }
-  const flags = { rs: 0, bj: 0, br: 0, bo: 0, md: 0, sh: 0, sc: 0, sy: '', hd: 0, hs: 0, fn: '', fk: 0 };
+  const flags = { rs: 0, bj: 0, br: 0, bo: 0, md: 0, sh: 0, sc: 0, sy: '', hd: 0, hs: 0, fn: '', fk: 0, gl: 0 };
   const meteorHandlers = [], fwHandlers = [];
   let vball = null, fire = { lit: false, n: 0 };
   const hitHandlers = [], drawHandlers = [];
@@ -100,6 +100,23 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
   }
   connect();
 
+  // 친구가 새우과자를 들고 있을 때 그 친구에게 오는 갈매기도 같이 보여요 (친구 쪽 갈매기 상태를 받아 부드럽게 따라가요)
+  const _gv = new THREE.Vector3();
+  function remoteGull(r, dt, time) {
+    const gl = r.raw && r.raw.gl;
+    if (!gl) { if (r.gull) r.gull.visible = false; return; }
+    let g = r.gull;
+    if (!g) { g = r.gull = makeGull(); g.scale.setScalar(1.7); g.position.set(gl[0], gl[1], gl[2]); g.rotation.order = 'YXZ'; scene.add(g); r.gcode = 0; }
+    if (!g.visible) g.position.set(gl[0], gl[1], gl[2]);
+    g.visible = view.others !== false;
+    const code = gl[4], u = g.userData, k = 1 - Math.exp(-dt * 14);
+    g.position.lerp(_gv.set(gl[0], gl[1], gl[2]), k);
+    let d = gl[3] - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * k;
+    g.rotation.x += ((code === 4 || code === 5 ? -0.35 : code === 2 ? 0.2 : code === 3 ? 0 : -0.1) - g.rotation.x) * k;
+    if (code === 3) foldGull(g); else { flapGull(g, time * (code === 2 ? 14 : 12), 0.8); u.legs.visible = code === 2; }
+    if (code === 5 && !r.gstick) { const st = makeShrimpStick(); const bp = u.beakPos; st.position.set(bp.x, bp.y - 0.03, bp.z - 0.06); st.rotation.set(0, Math.PI / 2, 0); u.body.add(st); r.gstick = st; }
+    if (code !== 5 && r.gstick) { r.gstick.removeFromParent(); r.gstick = null; }
+  }
   const FAR2 = 60 * 60, MID2 = 28 * 28; let frameN = 0, skipSeq = 0;
   function update(dt, time, entered) {
     frameN++;
@@ -120,7 +137,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
     if (entered && sendT <= 0 && ws && ws.readyState === 1) {
       sendT = 0.05;
       const p = avatar.root.position, st = getMode();
-      ws.send(JSON.stringify({ t: 's', n: myName, f: avatar.fur.getHex(), x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +avatar.root.rotation.y.toFixed(3), m: st.mode, s: +st.speed.toFixed(2), tb: st.tube ? 1 : 0, ac: avatar.getAccessories(), mt: st.mat || 0, bj: flags.bj, br: flags.br, bo: flags.bo, md: flags.md, sh: flags.sh, sc: flags.sc, sy: flags.sy, hd: flags.hd, hs: flags.hs, fn: flags.fn, fk: flags.fk, rs: flags.rs, e: st.eat ? [EAT_KINDS.indexOf(st.eat.kind), +(st.eat.k || 0).toFixed(2), st.eat.place || 0] : 0, c: st.cup ? [st.cup[0], +st.cup[1].toFixed(2)] : 0 }));
+      ws.send(JSON.stringify({ t: 's', n: myName, f: avatar.fur.getHex(), x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +avatar.root.rotation.y.toFixed(3), m: st.mode, s: +st.speed.toFixed(2), tb: st.tube ? 1 : 0, ac: avatar.getAccessories(), mt: st.mat || 0, bj: flags.bj, br: flags.br, bo: flags.bo, md: flags.md, sh: flags.sh, sc: flags.sc, sy: flags.sy, hd: flags.hd, hs: flags.hs, gl: flags.gl, fn: flags.fn, fk: flags.fk, rs: flags.rs, e: st.eat ? [EAT_KINDS.indexOf(st.eat.kind), +(st.eat.k || 0).toFixed(2), st.eat.place || 0] : 0, c: st.cup ? [st.cup[0], +st.cup[1].toFixed(2)] : 0 }));
     }
     // 다른 접속자 부드럽게 따라가기
     const k = 1 - Math.exp(-dt * 12);
@@ -135,6 +152,7 @@ export function createNet({ scene, avatar, myName, makeGuard, getMode, getRoom, 
       r.a.root.rotation.y = r.cr;
       const seat = api.seatHook ? api.seatHook(rid) : null;   // 바나나보트에 같이 탄 사람은 보트 자리에 앉혀요
       if (seat) { r.a.root.position.copy(seat.pos); r.a.root.rotation.set(0, seat.yaw, seat.roll || 0, 'YXZ'); r.cx = seat.pos.x; r.cy = seat.pos.y; r.cz = seat.pos.z; r.mode = 'sit'; }
+      remoteGull(r, dt, time);
       // 접속자가 많아도 끊기지 않게: 멀리 있는 친구는 숨기고, 중간 거리는 동작 갱신을 절반으로 줄여요
       let rdt = dt;
       { const me = avatar.root.position, ddx = r.cx - me.x, ddz = r.cz - me.z, dd2 = ddx * ddx + ddz * ddz;

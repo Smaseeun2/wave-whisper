@@ -1472,6 +1472,7 @@ async function main() {
     { // 내가 하는 행동·든 물건을 다른 접속자에게 알려요
       const f = net.flags, fs = fishing.state;
       f.hs = 0; f.fn = ''; f.fk = 0;
+      f.gl = food.gullState();
       if (surfBoard.visible && surfBoard.parent === avatar.root) f.hd = 1;
       else if (surfBoard.visible) { f.hd = 2; f.hs = Math.round(Math.atan2(Math.sin(surfBoard.rotation.y - player.yaw), Math.cos(surfBoard.rotation.y - player.yaw)) * 10); }
       else if (fs === 'wait') f.hd = 7;
